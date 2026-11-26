@@ -1,0 +1,170 @@
+#ifndef GEMINI_ESP32_CONFIG_H
+#define GEMINI_ESP32_CONFIG_H
+
+#include <driver/gpio.h>
+
+// =============================================================================
+// ESP32-S3 Super Mini — direct Gemini Live voice assistant
+// =============================================================================
+
+// ---- Board / display ----
+#define DISPLAY_SCK_PIN    GPIO_NUM_7
+#define DISPLAY_MOSI_PIN   GPIO_NUM_6
+#define DISPLAY_DC_PIN     GPIO_NUM_4
+#define DISPLAY_CS_PIN     GPIO_NUM_3
+#define DISPLAY_RESET_PIN  GPIO_NUM_5
+#define DISPLAY_WIDTH      128
+#define DISPLAY_HEIGHT     64
+#define DISPLAY_MIRROR_X   true
+#define DISPLAY_MIRROR_Y   true
+
+// ---- INMP441 (I2S0, standard I2S RX) ----
+#define I2S_MIC_BCLK_PIN   9
+#define I2S_MIC_WS_PIN     8
+#define I2S_MIC_DIN_PIN    10
+
+// ---- MAX98357A (I2S1, standard I2S TX) ----
+#define I2S_SPK_BCLK_PIN   11
+#define I2S_SPK_LRC_PIN    12
+#define I2S_SPK_DIN_PIN    13
+
+// Onboard WS2812. It is explicitly turned off in setup.
+#define STATUS_LED_PIN     48
+
+// 240 MHz keeps the audio path, TLS, and local wake-word inference responsive.
+// Lower it to 160 MHz to save power if the wake-word latency is still acceptable.
+#define CPU_FREQ_MHZ       240
+
+// 1 = Wi-Fi modem sleep (WIFI_PS_MIN_MODEM). The CPU and microphone stay
+// fully awake; only the radio naps between AP beacons. Trades a little
+// latency for lower current and heat. Measured on this board: no temperature
+// benefit, but the mic TX queue starts dropping chunks, so keep it off.
+#define WIFI_MODEM_SLEEP   0
+
+// Config input on GP1. Do not use BOOT/GPIO0.
+// The touch sensor idles LOW and drives HIGH while touched (active-high).
+// Set CONFIG_BUTTON_ACTIVE_HIGH to 0 for a momentary switch wired to GND.
+#define CONFIG_BUTTON_PIN         1
+#define CONFIG_BUTTON_ACTIVE_HIGH 1
+
+// Battery voltage divider on GP2. Default is a 1:1 divider (100k/100k),
+// so the ADC sees half the battery voltage. Adjust if your divider differs.
+// FULL is calibrated to the measured 4.18 V charge voltage on this board;
+// at 4.20 V the old mapping reported only ~98 %, so the icon never reached
+// its last bar.
+#define BATTERY_ADC_PIN        2
+#define BATTERY_DIVIDER_RATIO  2.0f
+#define BATTERY_EMPTY_VOLTS    3.30f
+#define BATTERY_FULL_VOLTS     4.18f
+#define BATTERY_ADC_INTERVAL_MS 5000
+
+// Open-Meteo uses a plain HTTP endpoint here, avoiding a second TLS session.
+#define WEATHER_LATITUDE       10.8231f   // Ho Chi Minh City
+#define WEATHER_LONGITUDE      106.6297f
+#define WEATHER_INTERVAL_MS    (15UL * 60UL * 1000UL)
+
+// ---- Audio format ----
+#define MIC_SAMPLE_RATE    16000
+#define SPK_SAMPLE_RATE    24000
+#define MIC_GAIN_FACTOR    2.0f
+
+// 80 % is the normal listening level. Above that the Gemini/reply path gets a
+// little extra software gain, while the radio output is already at its maximum.
+#define VOLUME_DEFAULT_PERCENT 80
+#define VOLUME_MAX_PERCENT     100
+#define VOLUME_RADIO_MAX_LEVEL 21
+
+// Radio preamps are calibrated from 120 s EBU R128 captures of the CDN feeds,
+// targeting roughly -16 LUFS at the output and keeping true peaks below
+// -0.4 dBFS. Measured source loudness: GT-HCM -15.2, GT-HN -21.8, VOV1 -34.3,
+// VOV2 -30.3, VOV3 -24.3, VOH FM 99.9 -23.0 LUFS. GT-HCM is the loudest
+// source, so it runs at unity and the others get makeup gain. VOV1 has a high
+// crest factor and still lands about 3 LU below the rest without clipping.
+#define RADIO_PREAMP_VOV_GT_HCM 1.0f
+#define RADIO_PREAMP_VOV_GT_HN  1.88f
+#define RADIO_PREAMP_VOV1       6.3f
+#define RADIO_PREAMP_VOV2       5.0f
+#define RADIO_PREAMP_VOV3       2.66f
+#define RADIO_PREAMP_VOH_FM9999 2.51f
+
+// ---- Podcast app ----
+// iTunes Search API is the primary source (no key); Podcast Index is an
+// optional fallback configured in include/secrets.h. Episodes longer than this
+// are ignored (audiobooks and multi-hour shows).
+#define PODCAST_MAX_DURATION_MS (90UL * 60UL * 1000UL)
+#define PODCAST_MAX_RESULTS     10
+#define PODCAST_RELEVANCE_WINDOW 5
+
+#define MIC_CHUNK_MS       100
+#define MIC_CHUNK_SAMPLES  (MIC_SAMPLE_RATE * MIC_CHUNK_MS / 1000)  // 1600
+
+// ---- Audio buffers (PSRAM) ----
+// This board has 2 MB PSRAM. 512 KB is ~10.9 s of 24 kHz mono 16-bit audio;
+// TCP backpressure handles replies longer than that.
+#define PCM_STREAM_BYTES          (512 * 1024)
+#define WS_RX_ASSEMBLY_BYTES      (96 * 1024)
+
+// ---- Internet radio buffer ----
+// ESP32-audioI2S keeps its HLS input buffer in PSRAM. The library default is
+// 300 KB, which is only ~9 s of the 256 kbps Giao Thông feeds. 512 KB gives
+// roughly 16 s, enough to ride out a slow TLD/TLS handshake or a CDN hiccup.
+// The RAM value is only used if PSRAM is unavailable.
+#define RADIO_INPUT_BUFFER_PSRAM  (512 * 1024)
+#define RADIO_INPUT_BUFFER_RAM    (24 * 1024)
+#define TX_SLOT_BYTES             5120
+#define TX_SLOT_COUNT             4
+
+#define PLAYBACK_PREBUFFER_MS       300
+#define PLAYBACK_PREBUFFER_BYTES    ((size_t)SPK_SAMPLE_RATE * 2 * PLAYBACK_PREBUFFER_MS / 1000)
+#define PLAYBACK_PREBUFFER_MAX_WAIT_MS 700
+#define SPEAK_TAIL_MS               300
+
+// ---- Clock / timezone ----
+#define NTP_TZ          "ICT-7"
+#define NTP_SERVER_1    "pool.ntp.org"
+#define NTP_SERVER_2    "time.google.com"
+#define NTP_VALID_EPOCH 1735689600L
+#define NTP_BOOT_WAIT_MS 3000
+#define TIME_PROMPT_FORMAT "%A, %d/%m/%Y %H:%M:%S %z"
+
+// ---- Display / UI ----
+// After two minutes without a conversation, stop the Gemini session and show
+// the RoboEyes idle animation. Resume with a short GP1 press.
+#define UI_IDLE_TIMEOUT_MS 120000
+// Keep the paused display alive for this long, then enter deep sleep. Touch
+// GP1 to wake. Set to 0 to disable deep sleep (stay in the paused state).
+// The sleep-manager app can replace this with an explicit countdown timer.
+#define SLEEP_AFTER_PAUSE_MS (10UL * 60UL * 1000UL)
+#define SLEEP_TIMER_MAX_MINUTES 720
+#define UI_VOICE_STATUS_MS 3000
+#define UI_EYES_FPS        30
+// Voice-opened calendar/lunar screens return to the clock after this long.
+// A short GP1 press closes them immediately.
+#define APP_SCREEN_HOLD_MS 60000UL
+// If the user says "dừng"/"tạm biệt", let Gemini finish its short goodbye but
+// never wait longer than this before pausing the microphone.
+#define VOICE_STOP_TIMEOUT_MS 8000
+#define VOICE_RMS_THRESHOLD 800.0f
+
+// ---- Gemini Live ----
+#define GEMINI_HOST   "generativelanguage.googleapis.com"
+#define GEMINI_PORT   443
+#define GEMINI_PATH   "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+#define GEMINI_MODEL  "models/gemini-3.1-flash-live-preview"
+#define GEMINI_VOICE  "Zephyr"
+
+#define VAD_START_SENSITIVITY   "START_SENSITIVITY_LOW"
+#define VAD_END_SENSITIVITY     "END_SENSITIVITY_LOW"
+#define VAD_PREFIX_PADDING_MS   300
+#define VAD_SILENCE_DURATION_MS 700
+
+// Google's Live sessions are limited; recycle at a turn boundary.
+#define SESSION_RECYCLE_MS (8UL * 60UL * 1000UL)
+
+// ---- Debugging ----
+// 0 = silent build. 1 = print Gemini/WebSocket diagnostics to USB serial.
+#ifndef NET_DEBUG
+#define NET_DEBUG 0
+#endif
+
+#endif  // GEMINI_ESP32_CONFIG_H
