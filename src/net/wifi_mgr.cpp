@@ -19,6 +19,29 @@ bool wifiIsPowered() {
     return sPowered.load();
 }
 
+bool wifiSignalLevel(int& level) {
+    if (!wifiIsConnected()) {
+        return false;
+    }
+    const int rssi = WiFi.RSSI();
+    if (rssi >= WIFI_SIGNAL_FULL_DBM) {
+        level = 3;
+    } else if (rssi >= WIFI_SIGNAL_67_DBM) {
+        level = 2;
+    } else {
+        // Associated: show at least one bar. Level 0 means "no connection".
+        level = 1;
+    }
+#if NET_DEBUG
+    static int lastLogged = -1;
+    if (level != lastLogged) {
+        lastLogged = level;
+        Serial.printf("[wifi] rssi=%d dBm level=%d\n", rssi, level);
+    }
+#endif
+    return true;
+}
+
 void wifiPowerOff() {
     if (!sPowered.exchange(false)) {
         return;

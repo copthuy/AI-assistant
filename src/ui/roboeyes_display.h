@@ -29,6 +29,7 @@ public:
     void SetRadio(bool active, const char* station = nullptr);
     void SetPodcast(bool active);
     void SetBatteryLevel(int percent, bool valid, bool charging = false);
+    void SetWifiSignal(int level);
     void SetAlarmActive(bool active);
     void SetWeather(int temperatureC, int humidity, WeatherCondition condition,
                     bool isDay, bool valid);
@@ -62,6 +63,7 @@ private:
     void SetText(const char* text, int duration_ms);
     void DrawClock();
     void DrawBattery();
+    void DrawWifiSignal();
     void DrawConnectionStatus();
     void DrawWeather();
     void DrawTextScreen();
@@ -81,6 +83,7 @@ private:
     int batteryPercent_ = 0;
     bool batteryValid_ = false;
     bool batteryCharging_ = false;
+    int wifiSignalLevel_ = 0;
     bool alarmActive_ = false;
     int weatherTemp_ = 0;
     int weatherHumidity_ = 0;

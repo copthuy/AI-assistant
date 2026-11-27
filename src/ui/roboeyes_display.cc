@@ -467,6 +467,19 @@ void RoboEyesDisplay::DrawBattery() {
     impl_->canvas.drawBitmap(115, 0, batIcon[icon_index], 16, 8, 1);
 }
 
+void RoboEyesDisplay::DrawWifiSignal() {
+    // Directly left of the battery icon (x=115), so x=104..114. Level 0 is
+    // the wifi-0 "no connection" icon.
+    int level = wifiSignalLevel_;
+    if (level < 0) {
+        level = 0;
+    }
+    if (level > 3) {
+        level = 3;
+    }
+    impl_->canvas.drawBitmap(104, 0, wifiLevelIcon[level], 11, 8, 1);
+}
+
 void RoboEyesDisplay::DrawConnectionStatus() {
     const uint8_t* icon = nullptr;
     int width = 0;
@@ -478,7 +491,7 @@ void RoboEyesDisplay::DrawConnectionStatus() {
         width = 8;
     } else if (strcmp(status_, "Đang kết nối") == 0 ||
                strcmp(status_, "Khởi động") == 0) {
-        icon = wifiIcon;
+        icon = connectingIcon;
         width = 12;
     } else if (strcmp(status_, "Đang nói") == 0) {
         icon = speakerIcon;
@@ -514,6 +527,19 @@ void RoboEyesDisplay::SetBatteryLevel(int percent, bool valid, bool charging) {
         batteryPercent_ = percent;
         batteryValid_ = valid;
         batteryCharging_ = charging;
+        if (mode_ == Mode::Clock) {
+            last_clock_ms_ = 0;
+        }
+    }
+    Unlock();
+}
+
+void RoboEyesDisplay::SetWifiSignal(int level) {
+    if (!Lock(1000)) {
+        return;
+    }
+    if (wifiSignalLevel_ != level) {
+        wifiSignalLevel_ = level;
         if (mode_ == Mode::Clock) {
             last_clock_ms_ = 0;
         }
@@ -609,9 +635,10 @@ void RoboEyesDisplay::DrawClock() {
 
     DrawWeather();
     DrawBattery();
+    DrawWifiSignal();
     if (alarmActive_) {
-        // ClockBox alarm icon, 3 px left of the battery's visible body.
-        impl_->canvas.drawBitmap(104, 0, alarmIcon, 8, 8, 1);
+        // Bottom-aligned with the 24 px clock digits, just right of the hour.
+        impl_->canvas.drawBitmap(93, 16, alarmIcon, 8, 8, 1);
     }
     if (radio_active_) {
         DrawRadioStatus();

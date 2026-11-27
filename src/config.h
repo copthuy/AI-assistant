@@ -63,6 +63,13 @@
 #define WEATHER_LONGITUDE      106.6297f
 #define WEATHER_INTERVAL_MS    (15UL * 60UL * 1000UL)
 
+// ---- Wi-Fi signal icon ----
+// RSSI bands for the clock icon. >= FULL shows the full icon, >= MID shows
+// 67 %, and anything weaker (but still connected) shows 33 %. Level 0 is
+// reserved for "no connection". Relative dBm values are negative.
+#define WIFI_SIGNAL_FULL_DBM (-65)
+#define WIFI_SIGNAL_67_DBM   (-75)
+
 // ---- Audio format ----
 #define MIC_SAMPLE_RATE    16000
 #define SPK_SAMPLE_RATE    24000

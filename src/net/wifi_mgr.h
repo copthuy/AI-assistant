@@ -14,6 +14,13 @@ void wifiEnsure();
 
 bool wifiIsConnected();
 
+/**
+ * Map the current RSSI to 0..3 signal bars for the clock icon. Returns false
+ * when the link is down and leaves `level` untouched, so callers can show the
+ * wifi-0 "no connection" icon.
+ */
+bool wifiSignalLevel(int& level);
+
 /** True while the Wi-Fi radio is allowed to be on. */
 bool wifiIsPowered();
 

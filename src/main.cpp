@@ -282,6 +282,7 @@ void loop() {
     static uint32_t lastUi = 0;
     static uint32_t lastBattery = 0;
     static uint32_t lastWeather = 0;
+    static uint32_t lastWifiSignal = 0;
     static uint32_t uiHoldUntil = 0;
 
     const Gp1Button::Event event = gButton.update();
@@ -320,6 +321,15 @@ void loop() {
         bool isDay = true;
         const bool valid = weatherGet(temperature, humidity, condition, isDay);
         gDisplay.SetWeather(temperature, humidity, condition, isDay, valid);
+    }
+
+    if (millis() - lastWifiSignal >= 2000) {
+        lastWifiSignal = millis();
+        // wifiSignalLevel() leaves level at 0 when disconnected, which draws
+        // the wifi-0 "no connection" icon.
+        int level = 0;
+        wifiSignalLevel(level);
+        gDisplay.SetWifiSignal(level);
     }
 
     wifiEnsure();

@@ -27,11 +27,13 @@ Các lựa chọn thiết kế chính:
 
 Bản build tham chiếu hiện tại:
 
+<!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.23 MB trên phân vùng app 3 MB (39.3 %) |
-| RAM nội bộ | ~75 KB trên 320 KB (23.0 %) |
+| Flash | ~1.18 MB trên phân vùng app 3 MB (39.3 %) |
+| RAM nội bộ | ~74 KB trên 320 KB (23.0 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
+<!-- FIRMWARE_INFO:END -->
 
 ---
 
@@ -385,7 +387,7 @@ thuộc Arduino.
 | Module | Trách nhiệm |
 |---|---|
 | `net_task.*` | Vòng đời Wi-Fi/Gemini, backoff kết nối lại, tạm dừng radio |
-| `wifi_mgr.*` | Kết nối, điều khiển nguồn, SNTP, `timeNowLocal()` |
+| `wifi_mgr.*` | Kết nối, điều khiển nguồn, SNTP, `timeNowLocal()`, `wifiSignalLevel()` |
 | `gemini_live.*` | Giao thức WebSocket Gemini Live và thiết lập phiên |
 | `gemini_tools.*` | Registry và dispatcher tool |
 | `ws_client.*` | Client RFC 6455 tối giản có ghép lại frame |
@@ -401,12 +403,23 @@ thuộc Arduino.
 | `roboeyes_display.*` | API hiển thị công khai, vòng đời, màn hình đồng hồ/trạng thái |
 | `roboeyes_display_impl.h` | `RoboEyesImpl` riêng dùng trong một TU |
 | `roboeyes_display_calendar.cc` | Màn hình lịch tháng dương + âm lịch |
-| `icons.h` | Bitmap pin, báo thức, kết nối |
+| `icons.h` | Bitmap pin, báo thức, kết nối, mức tín hiệu Wi-Fi |
 | `weather_icons.h` | Icon thời tiết 24×24 được tạo tự động |
 | `fonts/` | Font LVGL được tạo tự động |
 
 Các chế độ hiển thị: `Clock`, `Eyes`, `Text`, `Calendar`, `Lunar`. Màn hình
 lịch mở bằng giọng nói tự đóng sau `APP_SCREEN_HOLD_MS` (60 s).
+
+Bố cục icon trên màn hình đồng hồ:
+
+- **Góc trên bên phải:** icon mức tín hiệu Wi-Fi (`wifi-0`, `wifi-33`,
+  `wifi-67`, `wifi-full`) nằm ngay bên trái icon pin. Mức lấy trực tiếp từ
+  RSSI qua `wifiSignalLevel()`: ≥ `WIFI_SIGNAL_FULL_DBM` (−65 dBm) hiện đầy,
+  ≥ `WIFI_SIGNAL_67_DBM` (−75 dBm) hiện 67 %, còn lại hiện 33 %. Khi Wi-Fi
+  tắt/tạm dừng hoặc mất kết nối, hiện `wifi-0`.
+- **Icon báo thức:** nằm ngay bên phải chữ số giờ, căn đáy với chữ số giờ.
+- **Góc dưới bên phải:** icon trạng thái (micro, stop, connecting, speaker)
+  hoặc icon radio/podcast khi đang phát.
 
 ### 7.5 `src/util/`
 
@@ -574,6 +587,11 @@ pio device monitor
 Cổng nạp thường là `/dev/ttyACM0` trên Linux và `COMx` trên Windows.
 `pio device list` liệt kê các cổng có sẵn.
 
+Sau mỗi lần liên kết firmware, post-build script
+`tools/update_firmware_info.py` tự cập nhật bảng “Bản build tham chiếu” trong
+`README.md` và trong tài liệu này. Các con số nằm giữa cặp marker HTML
+`FIRMWARE_INFO:START` / `FIRMWARE_INFO:END` và sẽ bị ghi đè; không sửa tay.
+
 ### 12.3 Bố cục bộ nhớ
 
 | Vùng | Mục đích |
@@ -590,6 +608,7 @@ Cổng nạp thường là `/dev/ttyACM0` trên Linux và `COMx` trên Windows.
 | `tools/gen_block_clock_font.py` | Tạo lại font đồng hồ khối |
 | `tools/gen_weather_icons.py` | Chuyển `docs/weather-icons.png` thành icon 24×24 |
 | `tools/patch_audio_i2s.py` | Patch ESP32-audioI2S khi build |
+| `tools/update_firmware_info.py` | Tự cập nhật dung lượng Flash/RAM trong README và DOCUMENT sau mỗi build |
 | `tools/validate_tool_declarations.py` | Kiểm tra JSON tool Gemini và tên trong registry |
 
 ---

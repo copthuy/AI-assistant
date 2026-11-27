@@ -1,5 +1,5 @@
 .pio
-docs
 include/secrets.h
 __pycache__/
+*.psd
 *.py[cod]

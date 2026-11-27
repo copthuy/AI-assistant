@@ -19,6 +19,16 @@ key, báo thức và âm lượng được lưu trong NVS và vẫn còn sau khi
 *Thiết bị hoàn chỉnh và các linh kiện: ESP32-S3 Super Mini, OLED SSD1306, micro
 INMP441, amplifier MAX98357A, cảm biến chạm, pin LiPo và loa.*
 
+Bản build tham chiếu hiện tại:
+
+<!-- FIRMWARE_INFO:START -->
+| Tài nguyên | Sử dụng |
+|---|---:|
+| Flash | ~1.18 MB trên phân vùng app 3 MB (39.3 %) |
+| RAM nội bộ | ~74 KB trên 320 KB (23.0 %) |
+| PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
+<!-- FIRMWARE_INFO:END -->
+
 ---
 
 ## Tính năng
