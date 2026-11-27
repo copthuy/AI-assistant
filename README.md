@@ -62,7 +62,7 @@ Bản build tham chiếu hiện tại:
 | SSD1306 128×64 SPI | Màn hình OLED |
 | Cảm biến chạm GP1 hoặc nút nhấn | Tạm dừng / tiếp tục / vào cài đặt |
 | Pin Li-ion/LiPo 1S 3.7 V | Hàn vào pad `B+`/`B-` mặt sau; board sạc qua USB-C |
-| Công tắc gạt nguồn | Đóng/ngắt nguồn chính từ pin |
+| Công tắc gạt nguồn | Khuyến khích; Đóng/ngắt nguồn chính từ pin |
 | Chia áp 100k/100k | Không bắt buộc; 2 điện trở 100k, dùng để đo pin trên GP2 |
 | Loa | Kết nối với MAX98357A |
 
