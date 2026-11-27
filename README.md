@@ -3,7 +3,8 @@
 **Sen** là trợ lý giọng nói AI tiếng Việt tự làm, chạy trực tiếp trên
 **ESP32-S3 Super Mini** — không cần server trung gian. Thiết bị kết nối thẳng
 với **Google Gemini Live** qua WebSocket, thu âm từ INMP441, phát âm thanh
-24 kHz qua MAX98357A và hiển thị đồng hồ, thời tiết, RoboEyes, lịch dương/lịch
+24 kHz qua MAX98357A và hiển thị đồng hồ, thời tiết,
+[RoboEyes](https://github.com/FluxGarage/RoboEyes), lịch dương/lịch
 âm trên màn hình SSD1306 128×64.
 
 Hỏi đáp, đặt báo thức, nghe radio VOV, phát podcast tiếng Việt, xem lịch âm —
@@ -37,7 +38,7 @@ Bản build tham chiếu hiện tại:
 - Hội thoại bán song công: micro được tắt trong lúc thiết bị đang trả lời.
 - Màn hình SSD1306 SPI 128×64: đồng hồ, ngày, pin, thời tiết, trạng thái kết nối.
 - **Trò chuyện trực tiếp với Gemini:** hỏi đáp bằng giọng nói theo thời gian thực, không qua server trung gian.
-- RoboEyes khi rảnh; giao diện tiếng Việt có dấu.
+- [RoboEyes](https://github.com/FluxGarage/RoboEyes) khi rảnh; giao diện tiếng Việt có dấu.
 - Dừng trợ lý bằng giọng nói: **“dừng”**, **“kết thúc”**, **“tạm biệt”**, **“stop”**, …
 - Báo thức/nhắc nhở: nhiều lịch, lặp theo thứ, trừ ngày, lưu NVS.
 - Quản lý âm lượng dùng chung cho Gemini, chuông và radio.
@@ -417,7 +418,7 @@ trong NVS. Danh sách đầy đủ các hạn chế:
 - `ArduinoJson`: MIT.
 - Thuật toán lịch âm tham khảo từ [copthuy/amlich](https://github.com/copthuy/amlich)
   (dựa trên nghiên cứu của Hồ Ngọc Đức).
-- RoboEyes: FluxGarage.
+- RoboEyes: [FluxGarage](https://github.com/FluxGarage/RoboEyes), GPL-3.0.
 - Icon thời tiết/trạng thái được tạo và chuyển đổi trong `tools/` và `docs/`.
 
 Nếu bạn dùng lại dự án, hãy giữ ghi công cho các thư viện và tác giả gốc.

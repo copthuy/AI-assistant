@@ -455,7 +455,7 @@ Bố cục icon trên màn hình đồng hồ:
 |---|---|
 | `src/config.h` | Sơ đồ chân, buffer, thời gian, preamp radio, tham số |
 | `src/system_prompt.h` | System instruction cho Gemini |
-| `src/third_party/FluxGarage_RoboEyes.h` | Engine hoạt ảnh RoboEyes |
+| `src/third_party/FluxGarage_RoboEyes.h` | Engine hoạt ảnh [RoboEyes](https://github.com/FluxGarage/RoboEyes), GPL-3.0 |
 | `include/secrets.example.h` | Mẫu thông tin đăng nhập cục bộ |
 | `include/secrets.h` | Thông tin đăng nhập cục bộ, đã gitignore |
 
@@ -593,6 +593,7 @@ Phụ thuộc:
 - ArduinoJson 7.x
 - LVGL 9.x (định dạng font)
 - ESP32-audioI2S 2.0.6 (GPL-3.0), được patch khi build
+- FluxGarage RoboEyes (GPL-3.0), header trong `src/third_party/`
 
 ### 12.2 Build và nạp
 
