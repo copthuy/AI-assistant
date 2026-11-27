@@ -50,7 +50,7 @@ Bản build tham chiếu hiện tại:
 | Cảm biến chạm GP1 hoặc nút nhấn | Tạm dừng/tiếp tục/cài đặt |
 | Pin Li-ion/LiPo 1S 3.7 V | Hàn vào pad `B+`/`B-` mặt sau; board sạc qua USB-C |
 | Công tắc gạt nguồn | Đóng/ngắt nguồn chính từ pin |
-| Chia áp 100k/100k (không bắt buộc) | Đo pin trên GP2 |
+| Chia áp 100k/100k (không bắt buộc) | 2 điện trở 100k, đo pin trên GP2 |
 | Loa | Kết nối với MAX98357A |
 
 ### 2.2 Sơ đồ chân
