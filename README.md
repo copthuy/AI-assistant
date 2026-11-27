@@ -36,6 +36,7 @@ Bản build tham chiếu hiện tại:
 - Kết nối trực tiếp Gemini Live (WebSocket), gửi PCM 16 kHz và nhận PCM 24 kHz.
 - Hội thoại bán song công: micro được tắt trong lúc thiết bị đang trả lời.
 - Màn hình SSD1306 SPI 128×64: đồng hồ, ngày, pin, thời tiết, trạng thái kết nối.
+- **Trò chuyện trực tiếp với Gemini:** hỏi đáp bằng giọng nói theo thời gian thực, không qua server trung gian.
 - RoboEyes khi rảnh; giao diện tiếng Việt có dấu.
 - Dừng trợ lý bằng giọng nói: **“dừng”**, **“kết thúc”**, **“tạm biệt”**, **“stop”**, …
 - Báo thức/nhắc nhở: nhiều lịch, lặp theo thứ, trừ ngày, lưu NVS.
