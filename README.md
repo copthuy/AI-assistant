@@ -59,8 +59,14 @@ Bản build tham chiếu hiện tại:
 | MAX98357A | Amplifier I2S mono |
 | SSD1306 128×64 SPI | Màn hình OLED |
 | Cảm biến chạm GP1 hoặc nút nhấn | Tạm dừng / tiếp tục / vào cài đặt |
-| Pin Li-ion/LiPo 1S + chia áp 100k/100k | Không bắt buộc, dùng để đo pin |
+| Pin Li-ion/LiPo 1S 3.7 V | Hàn vào pad `B+`/`B-` mặt sau; board sạc qua USB-C |
+| Chia áp 100k/100k | Không bắt buộc, dùng để đo pin trên GP2 |
 | Loa | Kết nối với MAX98357A |
+
+Board ESP32-S3 Super Mini có mạch sạc Li-ion 1S tích hợp ở mặt sau với hai pad
+`B+`/`B-` (thường dùng TP4054). Kiểm tra biến thể board: nếu không có pad sạc,
+dùng module TP4056 ngoài (`OUT+` → `5V`, `OUT-` → `GND`). Chi tiết cách đấu và
+lưu ý an toàn: [DOCUMENT.md §2.3](DOCUMENT.md#23-sạc-pin).
 
 Sơ đồ chân GPIO và ghi chú đấu dây:
 [xem DOCUMENT.md §2.2](DOCUMENT.md#22-sơ-đồ-chân).

@@ -48,7 +48,8 @@ Bản build tham chiếu hiện tại:
 | MAX98357A | Amplifier class-D mono I2S |
 | SSD1306 128×64 OLED, SPI | Màn hình |
 | Cảm biến chạm GP1 hoặc nút nhấn | Tạm dừng/tiếp tục/cài đặt |
-| Pin Li-ion/LiPo 1S + chia áp 100k/100k (không bắt buộc) | Đo pin trên GP2 |
+| Pin Li-ion/LiPo 1S 3.7 V | Hàn vào pad `B+`/`B-` mặt sau; board sạc qua USB-C |
+| Chia áp 100k/100k (không bắt buộc) | Đo pin trên GP2 |
 | Loa | Kết nối với MAX98357A |
 
 ### 2.2 Sơ đồ chân
@@ -77,12 +78,30 @@ Ghi chú đấu dây:
 - `SD` của MAX98357A nối 3V3; không có mute amplifier bằng phần mềm.
 - `L/R` của INMP441 nối GND, chọn kênh trái.
 - Chia áp pin là `BAT+ → 100k → GP2 → 100k → GND` trừ khi đổi
-  `BATTERY_DIVIDER_RATIO`.
+  `BATTERY_DIVIDER_RATIO`. `BAT+` chính là pad `B+` ở mặt sau board.
 - Màn hình được lật cả hai trục (`DISPLAY_MIRROR_X/Y = true`).
 - Nếu dùng nút nhấn nối GND thay cho cảm biến chạm active-high, đặt
   `CONFIG_BUTTON_ACTIVE_HIGH` bằng `0`.
 
-### 2.3 Định dạng âm thanh
+### 2.3 Sạc pin
+
+Board ESP32-S3 Super Mini có mạch sạc Li-ion 1S tích hợp (thường là TP4054 —
+kiểm tra kỹ biến thể board). Mặt sau board có hai pad **`B+`** và **`B-`** để
+hàn trực tiếp cell Li-ion/LiPo 3.7 V (đầy 4.2 V); board tự sạc qua USB-C.
+
+- **`B+`** là cực dương cell, **`B-`** là cực âm/GND. Không đảo cực.
+- Một số board có cặp pad cấu hình dòng sạc ở mặt sau: để hở ~100 mA, nối tắt
+  để ~300 mA. Chỉ nối tắt khi cell và cáp USB chịu được; mặc định nên để hở.
+- Mạch sạc tự dừng khi đầy và cho phép vừa sạc vừa chạy. Nên dùng cell có
+  mạch bảo vệ (PCM/BMS) và không để cell phồng.
+- LED xanh (nếu có) nhấp nháy khi chưa gắn pin là bình thường.
+- Mạch sạc **không** đưa điện áp pin ra ADC. Muốn hiển thị % pin vẫn cần chia áp
+  `B+ → 100k → GP2 → 100k → GND` như §2.2.
+- Kiểm tra mặt sau board trước khi hàn: một số biến thể Super Mini không có mạch
+  sạc/pad `B+`. Khi đó dùng module sạc ngoài (TP4056) và đấu `OUT+` vào `5V`,
+  `OUT-` vào `GND` của board.
+
+### 2.4 Định dạng âm thanh
 
 | Chiều | Định dạng |
 |---|---|
@@ -90,7 +109,7 @@ Ghi chú đấu dây:
 | Gemini → loa | 24 kHz, mono, PCM 16-bit |
 | Radio/podcast Internet | HLS/AAC (dự phòng MP3-in-TS) qua MAX98357A |
 
-### 2.4 Vỏ hộp 3D
+### 2.5 Vỏ hộp 3D
 
 Vỏ hộp được thiết kế trong [FreeCAD](https://www.freecad.org/). Tệp nguồn và
 các bản in nằm trong thư mục `3d-box/`:
