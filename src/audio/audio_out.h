@@ -11,6 +11,7 @@ void audioOutWriteSilence(uint32_t ms);
 void audioOutTestTone(uint32_t freqHz, uint32_t ms);
 void audioOutPlayChime();
 void audioOutPlayAlarm();
+void audioOutPlayCountdownEnd();
 void audioOutEnd();
 
 #endif  // GEMINI_ESP32_AUDIO_OUT_H

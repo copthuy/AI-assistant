@@ -44,6 +44,15 @@ void micTask(void*) {
     for (;;) {
         const uint8_t state = gConv.load();
 
+        if (state == CONV_LISTENING && gMicMuted.load()) {
+            // Keep draining the I2S buffer so stale audio is not sent when the
+            // mute ends. gConv stays LISTENING, so the UI remains accurate.
+            audioInDrain();
+            lastState = CONV_LISTENING;
+            vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
+        }
+
         if (state != CONV_LISTENING) {
             if (lastState == CONV_LISTENING) {
                 audioInDrain();

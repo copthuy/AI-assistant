@@ -21,18 +21,6 @@ bool wifiIsConnected();
  */
 bool wifiSignalLevel(int& level);
 
-/** True while the Wi-Fi radio is allowed to be on. */
-bool wifiIsPowered();
-
-/**
- * Turn the Wi-Fi radio off (paused / stopped state). `wifiEnsure()` stays idle
- * until `wifiPowerOn()` is called.
- */
-void wifiPowerOff();
-
-/** Turn the Wi-Fi radio back on and start associating. Non-blocking. */
-void wifiPowerOn();
-
 /**
  * Start the SNTP client and set the local timezone to NTP_TZ. Returns
  * immediately: the first sync lands asynchronously a second or two later, and

@@ -41,6 +41,10 @@
 // benefit, but the mic TX queue starts dropping chunks, so keep it off.
 #define WIFI_MODEM_SLEEP   0
 
+// Transmit power. 11 dBm saved power on a close router but made association
+// marginal; 17 dBm gives a much more reliable link without full heat.
+#define WIFI_TX_POWER      WIFI_POWER_17dBm
+
 // Config input on GP1. Do not use BOOT/GPIO0.
 // The touch sensor idles LOW and drives HIGH while touched (active-high).
 // Set CONFIG_BUTTON_ACTIVE_HIGH to 0 for a momentary switch wired to GND.
@@ -131,7 +135,7 @@
 #define NTP_SERVER_1    "pool.ntp.org"
 #define NTP_SERVER_2    "time.google.com"
 #define NTP_VALID_EPOCH 1735689600L
-#define NTP_BOOT_WAIT_MS 3000
+#define NTP_BOOT_WAIT_MS 1000
 #define TIME_PROMPT_FORMAT "%A, %d/%m/%Y %H:%M:%S %z"
 
 // ---- Display / UI ----
@@ -141,13 +145,26 @@
 // Keep the paused display alive for this long, then enter deep sleep. Touch
 // GP1 to wake. Set to 0 to disable deep sleep (stay in the paused state).
 // The sleep-manager app can replace this with an explicit countdown timer.
-#define SLEEP_AFTER_PAUSE_MS (10UL * 60UL * 1000UL)
+#define SLEEP_AFTER_PAUSE_MS (5UL * 60UL * 1000UL)
 #define SLEEP_TIMER_MAX_MINUTES 720
 #define UI_VOICE_STATUS_MS 3000
 #define UI_EYES_FPS        30
 // Voice-opened calendar/lunar screens return to the clock after this long.
 // A short GP1 press closes them immediately.
 #define APP_SCREEN_HOLD_MS 60000UL
+
+// ---- Event reminder app ----
+// Dated events ("lịch hẹn khám bệnh", "sự kiện", "nhắc nhở") are one-shot and
+// ring twice: EVENT_REMIND_BEFORE_MIN minutes before, then at the event time.
+// The assistant's confirmation sentence is saved as a 12 kHz mono clip in
+// SPIFFS so it can be replayed when the reminder fires.
+#define EVENT_MAX_COUNT           5
+#define EVENT_TITLE_BYTES         48
+#define EVENT_REMIND_BEFORE_MIN   60
+#define EVENT_CLIP_SECONDS        6
+#define EVENT_CLIP_RATE           12000
+#define EVENT_CLIP_BYTES          (EVENT_CLIP_SECONDS * EVENT_CLIP_RATE * 2)
+#define EVENT_MISSED_GRACE_SECONDS (15LL * 60LL)
 // If the user says "dừng"/"tạm biệt", let Gemini finish its short goodbye but
 // never wait longer than this before pausing the microphone.
 #define VOICE_STOP_TIMEOUT_MS 8000

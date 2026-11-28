@@ -3,20 +3,14 @@
 #include "credentials.h"
 #include "timezone.h"
 #include <WiFi.h>
-#include <atomic>
 #include <time.h>
 
 static uint32_t sBackoffMs   = 1000;
 static uint32_t sNextAttempt = 0;
 static uint32_t sDownSince   = 0;
-static std::atomic<bool> sPowered(true);
 
 bool wifiIsConnected() {
-    return sPowered.load() && WiFi.status() == WL_CONNECTED;
-}
-
-bool wifiIsPowered() {
-    return sPowered.load();
+    return WiFi.status() == WL_CONNECTED;
 }
 
 bool wifiSignalLevel(int& level) {
@@ -42,37 +36,7 @@ bool wifiSignalLevel(int& level) {
     return true;
 }
 
-void wifiPowerOff() {
-    if (!sPowered.exchange(false)) {
-        return;
-    }
-    WiFi.disconnect(true);
-    WiFi.mode(WIFI_OFF);
-    sDownSince = 0;
-    sNextAttempt = 0;
-    sBackoffMs = 1000;
-}
-
-void wifiPowerOn() {
-    if (sPowered.exchange(true)) {
-        return;
-    }
-    String ssid = credentialsWifiSsid();
-    String password = credentialsWifiPassword();
-    if (ssid.length() == 0) {
-        return;
-    }
-    WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
-    WiFi.setSleep(false);
-    WiFi.begin(ssid.c_str(), password.c_str());
-    sBackoffMs = 1000;
-    sDownSince = 0;
-    sNextAttempt = 0;
-}
-
 bool wifiBegin(uint32_t timeoutMs) {
-    sPowered.store(true);
     String ssid = credentialsWifiSsid();
     String password = credentialsWifiPassword();
     if (ssid.length() == 0) {
@@ -84,10 +48,9 @@ bool wifiBegin(uint32_t timeoutMs) {
     WiFi.setAutoReconnect(true);
     WiFi.begin(ssid.c_str(), password.c_str());
 
-    // The board normally sits close to the router (RSSI around -10 dBm), so
-    // full TX power only wastes current and heats the board. setTxPower()
-    // needs the STA interface to be started, so call it after begin().
-    WiFi.setTxPower(WIFI_POWER_11dBm);
+    // setTxPower() needs the STA interface to be started, so call it after
+    // begin(). The macro lives in config.h so it is easy to tune.
+    WiFi.setTxPower(WIFI_TX_POWER);
 
     uint32_t start = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - start < timeoutMs) {
@@ -112,9 +75,6 @@ bool wifiBegin(uint32_t timeoutMs) {
 }
 
 void wifiEnsure() {
-    if (!sPowered.load()) {
-        return;
-    }
     if (wifiIsConnected()) {
         if (sDownSince != 0) {
 #if WIFI_MODEM_SLEEP

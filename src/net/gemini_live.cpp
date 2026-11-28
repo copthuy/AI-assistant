@@ -3,8 +3,11 @@
 #include "app_state.h"
 #include "b64.h"
 #include "config.h"
+#include "countdown.h"
+#include "event_audio.h"
 #include "credentials.h"
 #include "gemini_tools.h"
+#include "radio.h"
 #include "secrets.h"
 #include "system_prompt.h"
 #include "text_match.h"
@@ -16,6 +19,7 @@
 #include <ctype.h>
 #include <cstdarg>
 #include <cstring>
+#include <strings.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
 
@@ -40,6 +44,11 @@ static String resumeHandle;
 // so phrases split across messages ("tạm" + "biệt") are still matched.
 static String sInputTranscript;
 
+// A tool call in the current turn means the user is issuing a command, not
+// ending the conversation. Suppress stop-word handling until turnComplete so
+// phrases such as "thôi, hủy sự kiện" or "tắt đài" do not pause the assistant.
+static bool sToolCalledThisTurn = false;
+
 static int findToken(const uint8_t* buf, size_t len, size_t from, const char* needle) {
     const size_t nlen = strlen(needle);
     if (nlen == 0 || len < nlen || from > len - nlen) {
@@ -57,6 +66,12 @@ static int findToken(const uint8_t* buf, size_t len, size_t from, const char* ne
 // Base64 can never contain a quote, so a raw scan is safe and avoids allocating
 // the large audio payload in a JSON document.
 static void extractAudio(const uint8_t* buf, size_t len) {
+    // The session may stay open while paused/radio/local-clip, but its audio
+    // must never reach I2S1 in those states.
+    if (radioIsPlaying() || gPaused.load() || gMicMuted.load()) {
+        return;
+    }
+
     size_t pos = 0;
     uint8_t out[3072];
 
@@ -106,6 +121,9 @@ static void extractAudio(const uint8_t* buf, size_t len) {
                 break;
             }
             if (decoded > 0) {
+                // Tee the assistant's voice into the event-reminder capture
+                // buffer before it is queued for playback.
+                eventAudioCapture(out, decoded);
                 size_t sent = xStreamBufferSend(gPcmOut, out, decoded, pdMS_TO_TICKS(200));
                 if (sent < decoded) {
                     gDroppedChunks.fetch_add(1);
@@ -156,6 +174,47 @@ static bool isStopCommand(const char* text) {
     };
     return textContainsAnyPhrase(
         text, kStopPhrases, sizeof(kStopPhrases) / sizeof(kStopPhrases[0]));
+}
+
+// While a countdown is paused, these phrases cancel the timer without ending
+// the assistant session. A bare "hủy" is also accepted, but only when it is
+// the whole utterance, so "hủy báo thức …" still reaches the alarm tool.
+static bool isBareCancelWord(const char* text) {
+    if (text == nullptr) {
+        return false;
+    }
+    while (*text == ' ' || *text == '\t' || *text == '\r' ||
+           *text == '\n' || *text == '.' || *text == '!' || *text == ',') {
+        ++text;
+    }
+    const char* const kWords[] = {"hủy", "huỷ", "huy"};
+    for (const char* word : kWords) {
+        const size_t len = strlen(word);
+        if (strncasecmp(text, word, len) != 0) {
+            continue;
+        }
+        const char* rest = text + len;
+        while (*rest == ' ' || *rest == '\t' || *rest == '\r' ||
+               *rest == '\n' || *rest == '.' || *rest == '!' ||
+               *rest == ',') {
+            ++rest;
+        }
+        if (*rest == '\0') {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool isCountdownCancelCommand(const char* text) {
+    static const char* const kPhrases[] = {
+        "hủy đếm ngược", "huỷ đếm ngược", "huy dem nguoc",
+        "dừng đếm ngược", "dung dem nguoc",
+        "kết thúc", "ket thuc",
+    };
+    return textContainsAnyPhrase(
+               text, kPhrases, sizeof(kPhrases) / sizeof(kPhrases[0])) ||
+           isBareCancelWord(text);
 }
 
 static void parseControl(const uint8_t* buf, size_t len) {
@@ -224,6 +283,15 @@ static void parseControl(const uint8_t* buf, size_t len) {
             geminiToolsDispatch(name, call["args"].as<JsonVariantConst>(),
                                 result, sizeof(result));
 
+            // A tool call means the user is actively issuing a command, not
+            // ending the conversation. Keep the session alive and ignore a
+            // preceding ambiguous stop word such as "thôi" or "tắt" (for
+            // example "thôi, hủy sự kiện khám bệnh").
+            sToolCalledThisTurn = true;
+            gLastConversationMs.store(millis());
+            gLastVoiceMs.store(millis());
+            gStopRequested.store(false);
+
             JsonDocument resp;
             JsonArray responses =
                 resp["toolResponse"]["functionResponses"].to<JsonArray>();
@@ -249,7 +317,13 @@ static void parseControl(const uint8_t* buf, size_t len) {
     // Stop app: Gemini transcribes the user's speech. The rolling buffer lets
     // a phrase match even when the ASR splits it across messages.
     appendInputTranscript(inputText);
-    if (isStopCommand(sInputTranscript.c_str())) {
+    if (!sToolCalledThisTurn && countdownIsActive() &&
+        isCountdownCancelCommand(sInputTranscript.c_str())) {
+        // Cancel the countdown directly; the model may or may not call the tool.
+        countdownCancel();
+        clearInputTranscript();
+    } else if (!sToolCalledThisTurn &&
+               isStopCommand(sInputTranscript.c_str())) {
         clearInputTranscript();
         gTurnComplete.store(false);
         gStopRequested.store(true);
@@ -257,17 +331,23 @@ static void parseControl(const uint8_t* buf, size_t len) {
 
     if (content["interrupted"].as<bool>()) {
         gFlushPlayback.store(true);
+        sToolCalledThisTurn = false;
+        eventAudioFinish(false);
         // The reply was cancelled. Let the speaker task finish the turn and
         // reopen the microphone instead of waiting for an audio-drain event
         // that the server may never send.
         gTurnComplete.store(true);
+        gTurnCount.fetch_add(1);
         clearInputTranscript();
     }
 
     if (content["turnComplete"].as<bool>()) {
         gTurnComplete.store(true);
+        gTurnCount.fetch_add(1);
         gLastConversationMs.store(millis());
+        eventAudioFinish(true);
         clearInputTranscript();
+        sToolCalledThisTurn = false;
     }
 }
 
@@ -283,6 +363,8 @@ static void onWsEvent(WsEvent ev, const uint8_t* payload, size_t len, void* user
             break;
         case WS_DISCONNECTED:
             setupComplete.store(false);
+            sToolCalledThisTurn = false;
+            eventAudioFinish(false);
             break;
         case WS_CONNECTED:
             break;

@@ -4,7 +4,10 @@
 #include <cstring>
 
 #include "alarm.h"
+#include "config.h"
+#include "countdown.h"
 #include "credentials.h"
+#include "event_reminder.h"
 #include "podcast.h"
 #include "radio.h"
 #include "screen_app.h"
@@ -38,17 +41,47 @@ const char kDeclSetAlarm[] =
 
 const char kDeclCancelAlarm[] =
     "{\"name\":\"cancel_alarm\","
-    "\"description\":\"Cancel one alarm by id, or every alarm when all is true. If the user does not give an id and several alarms exist, ask which one (use list_alarms for the ids).\","
+    "\"description\":\"Cancel one alarm by label (the name or part of the name), or every alarm when all is true. Never ask the user for an id. If several labels match, ask the user to clarify the label or time.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
-    "\"id\":{\"type\":\"INTEGER\",\"description\":\"Alarm id shown by list_alarms.\"},"
+    "\"label\":{\"type\":\"STRING\",\"description\":\"Alarm label or part of it, for example 'uống thuốc'.\"},"
     "\"all\":{\"type\":\"BOOLEAN\",\"description\":\"true cancels every alarm.\"}"
     "}}}";
 
 const char kDeclListAlarms[] =
     "{\"name\":\"list_alarms\","
-    "\"description\":\"Return how many alarms exist and list them with id, schedule and label. Use for 'liệt kê các báo thức' or 'báo thức của tôi'. For 'có bao nhiêu báo thức', call with count_only=true.\","
+    "\"description\":\"Return how many alarms exist and list them with schedule and label. Use for 'liệt kê các báo thức' or 'báo thức của tôi'. For 'có bao nhiêu báo thức', call with count_only=true. Do not read or ask for ids.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
     "\"count_only\":{\"type\":\"BOOLEAN\",\"description\":\"true returns only the number of alarms.\"}"
+    "}}}";
+
+const char kDeclSetEventReminder[] =
+    "{\"name\":\"set_event_reminder\","
+    "\"description\":\"Create a one-shot dated event reminder for an appointment, event, or reminder. Use for 'đặt lịch hẹn khám bệnh lúc ... ngày ...', 'tạo lịch sự kiện ...', or 'tạo nhắc nhở ...'. Do not use set_alarm for dated events. The reminder rings 1 hour before and at the event time. After success, speak exactly one short sentence starting with 'Nhắc bạn:' that contains the title and time; the device records that sentence and replays it.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
+    "\"title\":{\"type\":\"STRING\",\"description\":\"Short event title, e.g. 'khám bệnh', 'họp lớp', 'đám cưới'.\"},"
+    "\"year\":{\"type\":\"INTEGER\",\"description\":\"Four-digit year, e.g. 2026.\"},"
+    "\"month\":{\"type\":\"INTEGER\",\"description\":\"Month 1-12.\"},"
+    "\"day\":{\"type\":\"INTEGER\",\"description\":\"Day of month 1-31.\"},"
+    "\"hour\":{\"type\":\"INTEGER\",\"description\":\"Local hour 0-23.\"},"
+    "\"minute\":{\"type\":\"INTEGER\",\"description\":\"Local minute 0-59.\"},"
+    "\"day_offset\":{\"type\":\"INTEGER\",\"description\":\"Relative day when the date is omitted: 0=today, 1=tomorrow, -1=yesterday.\"},"
+    "\"delay_seconds\":{\"type\":\"INTEGER\",\"description\":\"Seconds from now for a relative event; use 0 when date/time are provided.\"},"
+    "\"remind_before_minutes\":{\"type\":\"INTEGER\",\"description\":\"Minutes before the event for the first reminder. Default 60.\"}"
+    "},\"required\":[\"title\"]}}";
+
+const char kDeclListEvents[] =
+    "{\"name\":\"list_events\","
+    "\"description\":\"List stored event reminders with time and title, and open the event screen. Use for 'liệt kê sự kiện', 'lịch hẹn của tôi', or 'có sự kiện gì'. For 'có bao nhiêu sự kiện', call with count_only=true. Do not read or ask for ids.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
+    "\"count_only\":{\"type\":\"BOOLEAN\",\"description\":\"true returns only the number of events.\"}"
+    "}}}";
+
+const char kDeclCancelEvent[] =
+    "{\"name\":\"cancel_event\","
+    "\"description\":\"Cancel one event reminder by title (the name or part of the name), or every event when all is true. Never ask the user for an id. If several titles match, ask the user to clarify the name or time.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
+    "\"title\":{\"type\":\"STRING\",\"description\":\"Event title or part of it, for example 'khám bệnh'.\"},"
+    "\"all\":{\"type\":\"BOOLEAN\",\"description\":\"true cancels every event.\"}"
     "}}}";
 
 const char kDeclPlayRadio[] =
@@ -95,7 +128,7 @@ const char kDeclShowMonthCalendar[] =
 
 const char kDeclDismissScreen[] =
     "{\"name\":\"dismiss_screen\","
-    "\"description\":\"Close the calendar or lunar screen and return to the clock. Use when the user says 'đóng lịch', 'thoát lịch', or 'quay lại đồng hồ'.\","
+    "\"description\":\"Close the calendar, lunar, or event screen and return to the clock. Use when the user says 'đóng lịch', 'thoát lịch', 'đóng sự kiện', or 'quay lại đồng hồ'.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
 
 const char kDeclSetVolume[] =
@@ -109,6 +142,20 @@ const char kDeclSetVolume[] =
 const char kDeclGetVolume[] =
     "{\"name\":\"get_volume\","
     "\"description\":\"Return the current speaker volume percentage.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
+
+const char kDeclStartCountdown[] =
+    "{\"name\":\"start_countdown\","
+    "\"description\":\"Start a countdown timer, maximum 60 minutes. Use for 'đếm ngược 10 phút', 'hẹn giờ 1 giờ', or 'đếm ngược 90 giây'. The device shows a digital countdown; GP1 pauses/resumes it. When paused, the assistant reconnects and the user can ask to cancel.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
+    "\"hours\":{\"type\":\"INTEGER\",\"description\":\"Hours (0 or 1; total must not exceed 60 minutes).\"},"
+    "\"minutes\":{\"type\":\"INTEGER\",\"description\":\"Minutes, 0-60.\"},"
+    "\"seconds\":{\"type\":\"INTEGER\",\"description\":\"Additional seconds, 0-59.\"}"
+    "}}}";
+
+const char kDeclCancelCountdown[] =
+    "{\"name\":\"cancel_countdown\","
+    "\"description\":\"Cancel the active countdown timer. Use when the user says 'hủy đếm ngược', 'kết thúc', or 'hủy' while a countdown is running or paused. Do not use for sleep timers.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
 
 const char kDeclSetSleepTimer[] =
@@ -152,7 +199,36 @@ bool handleCancelAlarm(JsonVariantConst args, char* result, size_t resultLen) {
 }
 
 bool handleListAlarms(JsonVariantConst args, char* result, size_t resultLen) {
-    return alarmList(result, resultLen, args["count_only"] | false);
+    const bool countOnly = args["count_only"] | false;
+    const bool ok = alarmList(result, resultLen, countOnly);
+    if (!countOnly) {
+        char screen[256];
+        alarmFormatScreen(screen, sizeof(screen), 2);
+        screenShowList(screen, APP_SCREEN_HOLD_MS);
+    }
+    return ok;
+}
+
+bool handleSetEventReminder(JsonVariantConst args, char* result,
+                            size_t resultLen) {
+    return eventSetFromTool(args, result, resultLen);
+}
+
+bool handleListEvents(JsonVariantConst args, char* result, size_t resultLen) {
+    if (args["count_only"] | false) {
+        const int count = eventReminderCount();
+        if (count == 0) {
+            snprintf(result, resultLen, "Không có sự kiện nào.");
+            return false;
+        }
+        snprintf(result, resultLen, "Có %d sự kiện.", count);
+        return true;
+    }
+    return eventListFromTool(args, result, resultLen);
+}
+
+bool handleCancelEvent(JsonVariantConst args, char* result, size_t resultLen) {
+    return eventCancelFromTool(args, result, resultLen);
 }
 
 bool handlePlayRadio(JsonVariantConst args, char* result, size_t resultLen) {
@@ -197,6 +273,16 @@ bool handleGetVolume(JsonVariantConst, char* result, size_t resultLen) {
     return volumeDescribe(result, resultLen);
 }
 
+bool handleStartCountdown(JsonVariantConst args, char* result,
+                          size_t resultLen) {
+    return countdownStartFromTool(args, result, resultLen);
+}
+
+bool handleCancelCountdown(JsonVariantConst args, char* result,
+                           size_t resultLen) {
+    return countdownCancelFromTool(args, result, resultLen);
+}
+
 bool handleSetSleepTimer(JsonVariantConst args, char* result,
                          size_t resultLen) {
     return sleepTimerSetFromTool(args, result, resultLen);
@@ -222,6 +308,9 @@ const ToolDef kTools[] = {
     {"set_alarm", kDeclSetAlarm, handleSetAlarm},
     {"cancel_alarm", kDeclCancelAlarm, handleCancelAlarm},
     {"list_alarms", kDeclListAlarms, handleListAlarms},
+    {"set_event_reminder", kDeclSetEventReminder, handleSetEventReminder},
+    {"list_events", kDeclListEvents, handleListEvents},
+    {"cancel_event", kDeclCancelEvent, handleCancelEvent},
     {"play_radio", kDeclPlayRadio, handlePlayRadio},
     {"play_podcast", kDeclPlayPodcast, handlePlayPodcast},
     {"next_podcast", kDeclNextPodcast, handleNextPodcast},
@@ -232,6 +321,8 @@ const ToolDef kTools[] = {
     {"dismiss_screen", kDeclDismissScreen, handleDismissScreen},
     {"set_volume", kDeclSetVolume, handleSetVolume},
     {"get_volume", kDeclGetVolume, handleGetVolume},
+    {"start_countdown", kDeclStartCountdown, handleStartCountdown},
+    {"cancel_countdown", kDeclCancelCountdown, handleCancelCountdown},
     {"set_sleep_timer", kDeclSetSleepTimer, handleSetSleepTimer},
     {"cancel_sleep_timer", kDeclCancelSleepTimer, handleCancelSleepTimer},
     {"get_sleep_timer", kDeclGetSleepTimer, handleGetSleepTimer},

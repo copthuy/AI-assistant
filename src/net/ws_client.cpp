@@ -58,6 +58,9 @@ bool WsClient::connect() {
         _tls.setInsecure();   // debugging only
     }
     _tls.setTimeout(15);      // seconds — applies to the underlying socket
+    // Bound the TLS handshake (the core default is 120 s). A bad network then
+    // fails fast and the net task can retry instead of appearing stuck.
+    _tls.setHandshakeTimeout(10);
 
 #if NET_DEBUG
     Serial.printf("[ws] TLS connect %s:%u heap=%u\n", _host, _port,

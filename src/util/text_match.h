@@ -15,4 +15,8 @@ bool textContainsPhrase(const char* text, const char* phrase);
 bool textContainsAnyPhrase(const char* text, const char* const* phrases,
                            size_t count);
 
+// True when `text` contains `needle` as a substring (ASCII case-insensitive).
+// Used to match a spoken label/title against stored names without needing ids.
+bool textContainsIgnoreCase(const char* text, const char* needle);
+
 #endif  // GEMINI_ESP32_TEXT_MATCH_H

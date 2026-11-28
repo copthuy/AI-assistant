@@ -11,6 +11,7 @@
 #include "alarm_store.h"
 #include "alarm_types.h"
 #include "config.h"
+#include "text_match.h"
 
 namespace {
 
@@ -233,8 +234,8 @@ bool alarmSetFromTool(JsonVariantConst args, char* result, size_t resultLen) {
 
     char schedule[64];
     alarmFormatSchedule(a, schedule, sizeof(schedule));
-    snprintf(result, resultLen, "Đã thêm báo thức #%u %s: %s",
-             (unsigned)a.id, schedule, a.label.c_str());
+    snprintf(result, resultLen, "Đã thêm báo thức %s: %s", schedule,
+             a.label.c_str());
     return true;
 }
 
@@ -259,6 +260,55 @@ bool alarmCancelFromTool(JsonVariantConst args, char* result,
         return true;
     }
 
+    const char* labelQuery = args["label"] | "";
+    if (labelQuery[0] != '\0') {
+        int match = -1;
+        int matches = 0;
+        for (uint8_t i = 0; i < sCount; ++i) {
+            if (textContainsIgnoreCase(sAlarms[i].label.c_str(), labelQuery)) {
+                if (match < 0) {
+                    match = i;
+                }
+                ++matches;
+            }
+        }
+        if (matches == 1) {
+            char label[64];
+            copyLabel(sAlarms[match].label, label, sizeof(label));
+            removeAt((uint8_t)match);
+            alarmStoreSave(sAlarms, sCount);
+            snprintf(result, resultLen, "Đã hủy báo thức: %s.", label);
+            return true;
+        }
+        if (matches > 1) {
+            char list[192];
+            size_t used = 0;
+            list[0] = '\0';
+            for (uint8_t i = 0; i < sCount; ++i) {
+                if (!textContainsIgnoreCase(sAlarms[i].label.c_str(),
+                                            labelQuery)) {
+                    continue;
+                }
+                char schedule[64];
+                alarmFormatSchedule(sAlarms[i], schedule, sizeof(schedule));
+                const int n = snprintf(list + used, sizeof(list) - used,
+                                       "%s%s (%s)", used ? ", " : "",
+                                       sAlarms[i].label.c_str(), schedule);
+                if (n < 0 || (size_t)n >= sizeof(list) - used) {
+                    break;
+                }
+                used += (size_t)n;
+            }
+            snprintf(result, resultLen,
+                     "Có %d báo thức khớp (%s). Hãy nói rõ tên hoặc giờ.",
+                     matches, list);
+            return false;
+        }
+        snprintf(result, resultLen, "Không tìm thấy báo thức khớp '%s'.",
+                 labelQuery);
+        return false;
+    }
+
     int id = args["id"] | 0;
     if (id == 0) {
         if (sCount == 0) {
@@ -266,21 +316,23 @@ bool alarmCancelFromTool(JsonVariantConst args, char* result,
             return false;
         }
         if (sCount > 1) {
-            char ids[64];
+            char list[192];
             size_t used = 0;
-            ids[0] = '\0';
+            list[0] = '\0';
             for (uint8_t i = 0; i < sCount; ++i) {
-                const int n = snprintf(ids + used, sizeof(ids) - used, "%s#%u",
-                                       used ? ", " : "",
-                                       (unsigned)sAlarms[i].id);
-                if (n < 0 || (size_t)n >= sizeof(ids) - used) {
+                char schedule[64];
+                alarmFormatSchedule(sAlarms[i], schedule, sizeof(schedule));
+                const int n = snprintf(list + used, sizeof(list) - used,
+                                       "%s%s (%s)", used ? ", " : "",
+                                       sAlarms[i].label.c_str(), schedule);
+                if (n < 0 || (size_t)n >= sizeof(list) - used) {
                     break;
                 }
                 used += (size_t)n;
             }
             snprintf(result, resultLen,
-                     "Có %u báo thức (%s). Hãy nói rõ ID cần hủy.",
-                     (unsigned)sCount, ids);
+                     "Có %u báo thức (%s). Hãy nói tên báo thức cần hủy.",
+                     (unsigned)sCount, list);
             return false;
         }
         id = sAlarms[0].id;
@@ -290,13 +342,15 @@ bool alarmCancelFromTool(JsonVariantConst args, char* result,
         if (sAlarms[i].id != (uint8_t)id) {
             continue;
         }
+        char label[64];
+        copyLabel(sAlarms[i].label, label, sizeof(label));
         removeAt(i);
         alarmStoreSave(sAlarms, sCount);
-        snprintf(result, resultLen, "Đã hủy báo thức #%d.", id);
+        snprintf(result, resultLen, "Đã hủy báo thức: %s.", label);
         return true;
     }
 
-    snprintf(result, resultLen, "Không tìm thấy báo thức #%d.", id);
+    snprintf(result, resultLen, "Không tìm thấy báo thức.");
     return false;
 }
 
@@ -337,8 +391,8 @@ bool alarmList(char* result, size_t resultLen, bool countOnly) {
         const Alarm& a = sAlarms[order[i]];
         char schedule[64];
         alarmFormatSchedule(a, schedule, sizeof(schedule));
-        const int n = snprintf(result + used, resultLen - used,
-                               " #%u %s: %s\n", (unsigned)a.id, schedule,
+        const int n = snprintf(result + used, resultLen - used, " %s: %s\n",
+                               schedule,
                                a.label.length() ? a.label.c_str() : "Báo thức");
         if (n < 0) {
             break;
@@ -346,6 +400,50 @@ bool alarmList(char* result, size_t resultLen, bool countOnly) {
         used += (size_t)n;
     }
     return true;
+}
+
+void alarmFormatScreen(char* out, size_t len, int maxLines) {
+    Guard lock;
+    if (out == nullptr || len == 0) {
+        return;
+    }
+    if (sCount == 0) {
+        snprintf(out, len, "Báo thức\nChưa có báo thức");
+        return;
+    }
+
+    uint8_t order[kMaxAlarms];
+    for (uint8_t i = 0; i < sCount; ++i) {
+        order[i] = i;
+    }
+    for (uint8_t i = 1; i < sCount; ++i) {
+        const uint8_t key = order[i];
+        int8_t j = (int8_t)i - 1;
+        while (j >= 0 && sAlarms[order[j]].epoch > sAlarms[key].epoch) {
+            order[j + 1] = order[j];
+            --j;
+        }
+        order[j + 1] = key;
+    }
+
+    size_t used = (size_t)snprintf(out, len, "Báo thức\n");
+    int shown = 0;
+    for (uint8_t i = 0; i < sCount && shown < maxLines; ++i) {
+        const Alarm& a = sAlarms[order[i]];
+        char schedule[64];
+        alarmFormatSchedule(a, schedule, sizeof(schedule));
+        const int n = snprintf(out + used, len - used, "%s %s\n", schedule,
+                               a.label.length() ? a.label.c_str() : "Báo thức");
+        if (n < 0 || (size_t)n >= len - used) {
+            break;
+        }
+        used += (size_t)n;
+        ++shown;
+    }
+    if (sCount > (uint8_t)shown && used < len) {
+        snprintf(out + used, len - used, "... +%u\n",
+                 (unsigned)(sCount - shown));
+    }
 }
 
 bool alarmTakeDue(int64_t now, char* label, size_t labelLen,

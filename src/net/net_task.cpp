@@ -29,35 +29,34 @@ void flushOutboundAudio() {
     }
 }
 
+// Paused/radio/muted: discard queued microphone frames instead of sending
+// stale speech once we reopen the mic.
+void dropOutboundAudio() {
+    uint8_t idx;
+    while (xQueueReceive(gTxReady, &idx, 0) == pdTRUE) {
+        xQueueSend(gTxFree, &idx, 0);
+    }
+}
+
 void netTask(void*) {
     uint32_t backoff = 1000;
 
     for (;;) {
-        if (radioIsPlaying()) {
-            if (geminiIsConnected()) {
-                geminiDisconnect();
-            }
-            gConv.store(CONV_RADIO);
-            // Radio needs Wi-Fi; keep it powered and stay away from Gemini.
-            vTaskDelay(pdMS_TO_TICKS(100));
-            continue;
-        }
+        const bool radio = radioIsPlaying();
+        const bool paused = gPaused.load();
+        // Local clips (event/alarm) also count as background: a reconnect must
+        // not chime over the clip or flash the UI.
+        const bool background = radio || paused || gMicMuted.load();
 
-        if (gPaused.load()) {
-            if (geminiIsConnected()) {
-                geminiDisconnect();
+        // Keep the visible state meaningful without dropping the session.
+        if (radio) {
+            if (gConv.load() != CONV_RADIO) {
+                gConv.store(CONV_RADIO);
             }
-            gFlushPlayback.store(true);
-            gConv.store(CONV_PAUSED);
-            if (wifiIsPowered()) {
-                wifiPowerOff();
+        } else if (paused) {
+            if (gConv.load() != CONV_PAUSED) {
+                gConv.store(CONV_PAUSED);
             }
-            vTaskDelay(pdMS_TO_TICKS(100));
-            continue;
-        }
-
-        if (!wifiIsPowered()) {
-            wifiPowerOn();
         }
 
         if (!wifiIsConnected()) {
@@ -66,19 +65,34 @@ void netTask(void*) {
         }
 
         if (!geminiIsConnected()) {
-            gConv.store(CONV_CONNECTING);
+            // Background reconnects (paused/radio) must not flash the clock UI
+            // into "connecting"; their state is preserved instead.
+            if (!background) {
+                gConv.store(CONV_CONNECTING);
+            }
             gTurnComplete.store(false);
             gFlushPlayback.store(true);
 
             if (geminiConnect()) {
                 backoff = 1000;
-                gConv.store(CONV_LISTENING);
-                gLastVoiceMs.store(millis());
-                gLastConversationMs.store(millis());
-                // Audible confirmation, including a wake-word reconnect.
-                audioOutPlayChime();
+                if (radioIsPlaying()) {
+                    gConv.store(CONV_RADIO);
+                } else if (gPaused.load()) {
+                    gConv.store(CONV_PAUSED);
+                } else if (gMicMuted.load()) {
+                    // Local clip owns the speaker; keep the state and stay silent.
+                } else {
+                    gConv.store(CONV_LISTENING);
+                    gLastVoiceMs.store(millis());
+                    gLastConversationMs.store(millis());
+                    // Audible confirmation only for a user-facing connection.
+                    audioOutPlayChime();
+                }
             } else {
                 gReconnects.fetch_add(1);
+                if (!background) {
+                    gConv.store(CONV_CONNECTING);
+                }
                 const uint32_t jitter = backoff / 5;
                 const uint32_t wait =
                     backoff - jitter + (esp_random() % (2 * jitter + 1));
@@ -92,12 +106,34 @@ void netTask(void*) {
                                                       : backoff * 2;
                 continue;
             }
+        } else if (!radioIsPlaying() && !gPaused.load() &&
+                   gConv.load() != CONV_LISTENING &&
+                   gConv.load() != CONV_SPEAKING) {
+            // A warm session after radio stop, unmute, etc.
+            gConv.store(CONV_LISTENING);
+            gLastVoiceMs.store(millis());
+            gLastConversationMs.store(millis());
         }
 
-        flushOutboundAudio();
+        const bool listening = !radioIsPlaying() && !gPaused.load() &&
+                               gConv.load() == CONV_LISTENING &&
+                               !gMicMuted.load();
+        if (listening) {
+            flushOutboundAudio();
+        } else {
+            dropOutboundAudio();
+            // Drop stale Gemini playback only for paused/radio, never while a
+            // normal assistant reply is playing (CONV_SPEAKING).
+            if (radioIsPlaying() || gPaused.load()) {
+                gFlushPlayback.store(true);
+            }
+        }
+
         geminiPoll(20);
 
-        if (geminiShouldRecycle() && gConv.load() == CONV_LISTENING &&
+        if (geminiShouldRecycle() &&
+            (gConv.load() == CONV_LISTENING || gConv.load() == CONV_PAUSED ||
+             gConv.load() == CONV_RADIO) &&
             xStreamBufferIsEmpty(gPcmOut) == pdTRUE) {
             geminiDisconnect();
             // Planned recycle (server goAway or 8-minute limit), not a

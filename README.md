@@ -7,9 +7,10 @@ với **Google Gemini Live** qua WebSocket, thu âm từ INMP441, phát âm than
 [RoboEyes](https://github.com/FluxGarage/RoboEyes), lịch dương/lịch
 âm trên màn hình SSD1306 128×64.
 
-Hỏi đáp, đặt báo thức, nghe radio VOV, phát podcast tiếng Việt, xem lịch âm —
-tất cả bằng giọng nói, gọn trong một hộp in 3D để bàn. Mọi cấu hình Wi-Fi/API
-key, báo thức và âm lượng được lưu trong NVS và vẫn còn sau khi khởi động lại.
+Hỏi đáp, đặt báo thức, lịch hẹn/sự kiện, nghe radio VOV, phát podcast tiếng
+Việt, xem lịch âm — tất cả bằng giọng nói, gọn trong một hộp in 3D để bàn. Mọi
+cấu hình Wi-Fi/API key, báo thức, sự kiện và âm lượng được lưu trong NVS và vẫn
+còn sau khi khởi động lại.
 
 > Tên **Sen** lấy từ hoa sen — biểu tượng Việt Nam, ngắn và dễ nhớ.
 > Tài liệu kiến trúc và chi tiết code dành cho lập trình viên:
@@ -25,8 +26,8 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.18 MB trên phân vùng app 3 MB (39.3 %) |
-| RAM nội bộ | ~74 KB trên 320 KB (23.0 %) |
+| Flash | ~1.22 MB trên phân vùng app 3 MB (40.8 %) |
+| RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
 
@@ -41,14 +42,20 @@ Bản build tham chiếu hiện tại:
 - [RoboEyes](https://github.com/FluxGarage/RoboEyes) khi rảnh; giao diện tiếng Việt có dấu.
 - Dừng trợ lý bằng giọng nói: **“dừng”**, **“kết thúc”**, **“tạm biệt”**, **“stop”**, …
 - Báo thức/nhắc nhở: nhiều lịch, lặp theo thứ, trừ ngày, lưu NVS.
+- Lịch hẹn/sự kiện một lần: nhắc trước 60 phút và đúng giờ, lưu lại câu nhắc
+  bằng giọng của trợ lý và phát lại khi đến hạn.
+- Xem lịch hẹn bằng giọng nói hoặc màn hình sự kiện.
+- Đếm ngược/hẹn giờ ngắn tối đa 60 phút với màn hình đồng hồ số; tạm
+  dừng/tiếp tục bằng GP1, hủy bằng giọng nói khi đang tạm dừng.
 - Quản lý âm lượng dùng chung cho Gemini, chuông và radio.
 - Hẹn giờ ngủ: **“đặt chế độ nghỉ sau 30 phút”**.
 - Radio Internet: VOV Giao Thông TP.HCM/Hà Nội, VOV1, VOV2, VOV3, VOH FM 99.9.
 - Podcast tiếng Việt: tìm và phát tập mới nhất theo chủ đề, có tập tiếp/trước.
 - Lịch dương và lịch âm; xem lịch âm cho một ngày bất kỳ.
 - Portal cấu hình Wi-Fi ngay trên thiết bị, có chọn múi giờ.
-- Tự động tạm dừng sau 2 phút không hội thoại.
-- Deep sleep sau 10 phút tạm dừng; chạm GP1 để đánh thức và kết nối lại.
+- Tự động tắt micro sau 2 phút không hội thoại; phiên Gemini vẫn giữ ấm.
+- Deep sleep sau 5 phút tạm dừng; chạm GP1 để đánh thức (khởi động lại và kết
+  nối lại Gemini).
 
 ---
 
@@ -199,13 +206,15 @@ một chuông hai nốt.
 | Trạng thái | Khi nào | Thiết bị làm gì |
 |---|---|---|
 | Đang nghe | Sau khi kết nối Gemini | Micro mở, hỏi bất kỳ lúc nào |
-| Tạm dừng | 2 phút không hội thoại, hoặc nhấn ngắn GP1 | Ngắt Gemini/Wi-Fi, màn hình chuyển sang RoboEyes; nhấn GP1 để tiếp tục |
-| Deep sleep | 10 phút ở trạng thái tạm dừng | Tắt màn hình; chạm GP1 để đánh thức (khởi động lại, cần vài giây) |
-| Radio/podcast | Khi mở đài hoặc podcast | Gemini tạm ngắt; nhấn ngắn GP1 để dừng và kết nối lại |
-| Hẹn giờ nghỉ | Khi hết giờ hẹn | Dừng radio, tạm dừng trợ lý và vào deep sleep |
+| Tạm dừng (tắt micro) | 2 phút không hội thoại, hoặc nhấn ngắn GP1 | Tắt micro nhưng **giữ phiên Gemini/Wi-Fi**; màn hình chuyển sang RoboEyes. Nhấn GP1 để nói tiếp gần như tức thì |
+| Deep sleep | 5 phút ở trạng thái tạm dừng | Đóng phiên, tắt màn hình; chạm GP1 để đánh thức (khởi động lại, kết nối lại) |
+| Radio/podcast | Khi mở đài hoặc podcast | Micro tắt, phiên Gemini vẫn mở nhưng âm thanh Gemini bị bỏ; nhấn ngắn GP1 để dừng radio (micro mở lại ngay) |
+| Hẹn giờ nghỉ | Khi hết giờ hẹn | Dừng radio, tắt micro và vào deep sleep |
 
-Báo thức đang chờ vẫn đánh thức được thiết bị khỏi deep sleep. Thiết bị không
-tự ngủ khi radio đang phát, trừ khi có hẹn giờ nghỉ.
+Trợ lý giữ phiên Gemini ấm suốt từ lúc boot đến khi deep sleep; “tạm dừng” chỉ
+tắt micro, không ngắt kết nối. Báo thức hoặc sự kiện đang chờ vẫn đánh thức được
+thiết bị khỏi deep sleep. Thiết bị không tự ngủ khi radio đang phát, trừ khi có
+hẹn giờ nghỉ.
 
 ---
 
@@ -231,13 +240,50 @@ Thiết bị để Gemini nói câu tạm biệt ngắn rồi mới tạm dừng
 | “Đặt báo thức sau 10 giờ nữa” | Nhắc một lần theo khoảng thời gian |
 | “Đặt nhắc nhở sau 30 phút nữa” | Nhắc một lần |
 | “Có bao nhiêu báo thức?” | Đọc số lượng |
-| “Liệt kê các báo thức” | Đọc danh sách kèm ID |
-| “Hủy báo thức số 2” | Hủy theo ID |
+| “Liệt kê các báo thức” | Đọc danh sách kèm giờ và tên, mở màn hình |
+| “Có bao nhiêu báo thức đang đặt?” | Đọc số lượng báo thức |
+| “Hủy báo thức uống thuốc” | Hủy theo tên |
 | “Hủy tất cả báo thức” | Hủy toàn bộ |
 
 Tối đa **10 báo thức**. Báo thức lặp tự lên lịch lại sau khi reo; báo thức một
 lần tự xóa. Báo thức bị lỡ quá 15 phút (do thiết bị tắt) sẽ được bỏ qua thay vì
 reo muộn.
+
+### Lịch hẹn và sự kiện
+
+| Câu nói | Kết quả |
+|---|---|
+| “Đặt lịch hẹn khám bệnh lúc 9 giờ 30 ngày 5 tháng 12” | Sự kiện một lần |
+| “Tạo lịch sự kiện họp lớp 19 giờ ngày mai” | Sự kiện một lần |
+| “Tạo nhắc nhở đóng tiền điện vào 8 giờ sáng thứ 2 tuần sau” | Sự kiện một lần |
+| “Liệt kê sự kiện” / “lịch hẹn của tôi” | Đọc danh sách và mở màn hình sự kiện |
+| “Có bao nhiêu sự kiện?” | Đọc số lượng sự kiện |
+| “Hủy sự kiện khám bệnh” | Hủy theo tên |
+| “Hủy tất cả sự kiện” | Hủy toàn bộ |
+
+Tối đa **5 sự kiện**. Mỗi sự kiện nhắc **trước 60 phút** và **đúng giờ**. Câu
+xác nhận của trợ lý được lưu thành clip 12 kHz (tối đa ~6 giây) trong SPIFFS và
+phát lại khi nhắc. Khi nhắc, thiết bị tạm tắt micro vài giây để phát clip nhưng
+**vẫn giữ kết nối Gemini**; phiên làm việc không bị tạm dừng và micro hoạt động
+lại ngay sau clip. Báo thức cũng giữ phiên Gemini nếu thiết bị đang hoạt động.
+Các lệnh tạo/liệt kê/hủy sự kiện không kích hoạt chế độ dừng, kể cả khi câu nói
+có “thôi” hoặc “tắt”. Sự kiện bị lỡ quá 15 phút sẽ được bỏ qua. Khác với báo
+thức, sự kiện không lặp theo tuần.
+
+### Đếm ngược
+
+| Câu nói | Kết quả |
+|---|---|
+| “Đếm ngược 10 phút” | Bắt đầu từ 10:00 |
+| “Hẹn giờ 1 giờ” | Bắt đầu từ 60:00 |
+| “Đếm ngược 90 giây” | Bắt đầu từ 01:30 |
+| “Hủy đếm ngược” / “Kết thúc” / “Hủy” khi đang tạm dừng | Hủy bộ đếm |
+
+Tối đa **60 phút**. Khi đếm ngược chạy, micro tắt nhưng **phiên Gemini vẫn giữ
+ấm**; màn hình hiện đồng hồ số. Chạm **GP1** để tạm dừng — micro mở lại gần như
+tức thì (icon micro ở góc phải dưới); nói “kết thúc” / “hủy” / “hủy đếm ngược”;
+chạm lần nữa để tiếp tục. Khi hết giờ, thiết bị phát chuông rồi mở micro trở lại
+và về màn hình chính.
 
 ### Âm lượng
 
@@ -250,8 +296,9 @@ Một mức 0–100 % dùng chung cho Gemini, chuông/báo thức và radio.
 
 > “Đặt chế độ nghỉ sau 30 phút”, “hủy chế độ nghỉ”, “còn bao lâu thì nghỉ”.
 
-Khi hết giờ, thiết bị dừng radio (nếu đang phát), tạm dừng trợ lý và vào deep
-sleep. Báo thức đang chờ vẫn có thể đánh thức thiết bị.
+Khi hết giờ, thiết bị dừng radio (nếu đang phát), tắt micro và vào deep sleep.
+Báo thức hoặc sự kiện đang chờ vẫn có thể đánh thức thiết bị; sau khi wake, Gemini
+kết nối lại từ đầu.
 
 ### Radio Internet
 
@@ -268,8 +315,8 @@ Các kênh hỗ trợ:
 | VOV3 | `vov3` |
 | VOH FM 99.9 | `voh_fm999` |
 
-Nhấn ngắn GP1 để tắt radio và kết nối lại trợ lý. Thiết bị không ngủ khi radio
-đang phát, trừ khi hẹn giờ nghỉ đã được đặt.
+Nhấn ngắn GP1 để tắt radio; micro mở lại ngay vì phiên Gemini vẫn được giữ ấm.
+Thiết bị không ngủ khi radio đang phát, trừ khi hẹn giờ nghỉ đã được đặt.
 
 ### Podcast
 
@@ -305,9 +352,17 @@ Màn hình lịch tự đóng sau 60 giây; nhấn ngắn GP1 cũng đóng ngay.
 - Đồng hồ và ngày ở phía trên; giờ dùng font khối 3×.
 - Icon pin 16×8 ở góc phải trên, hiển thị 8 mức và khung sạc. Điện áp đầy được
   hiệu chỉnh theo board thực tế (4.18 V).
-- Khi có báo thức, icon báo thức 8×8 xuất hiện bên trái icon pin.
-- Icon trạng thái kết nối ở góc phải dưới: micro (đang nghe), stop (đã dừng),
-  Wi-Fi (đang kết nối), loa (đang nói).
+- Icon mức tín hiệu Wi-Fi nằm ngay bên trái icon pin, lấy từ RSSI. Mất kết nối
+  hiện `wifi-0`.
+- Khi có báo thức hoặc sự kiện đang chờ, icon báo thức 8×8 xuất hiện bên phải
+  chữ số giờ, căn đáy với chữ số.
+- Icon trạng thái ở góc phải dưới: micro (đang nghe), stop (micro đang tắt,
+  nhưng phiên Gemini vẫn ấm), vòng tròn mũi tên (đang kết nối), loa (đang nói).
+- Danh sách báo thức hoặc sự kiện mở bằng giọng nói sẽ hiện riêng trên màn
+  hình và tự đóng sau 60 giây; nhấn ngắn GP1 để đóng ngay.
+- Đếm ngược hiện tiêu đề và đồng hồ số `MM:SS` căn giữa, không có dòng hướng dẫn
+  hay chữ “HỦY”. Khi tạm dừng, góc phải dưới hiện icon đang kết nối hoặc micro
+  (đã sẵn sàng nghe lệnh hủy).
 - Icon thời tiết 24×24 ở góc trái dưới, kèm nhiệt độ và độ ẩm. Icon vẫn hiển
   thị khi radio/podcast đang phát; tên đài và icon radio nằm ở phía bên phải.
 - Khi phát radio: hiện tên đài ngắn (`VOVGT.SG`, `VOVGT.HN`, `VOV1`, …) và icon

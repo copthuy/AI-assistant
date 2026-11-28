@@ -116,8 +116,12 @@ bool screenShowLunarCalendarTool(int year, int month, int day, int dayOffset,
 bool screenDismissTool(char* result, size_t resultLen) {
     const bool closed = gDisplay.DismissAppScreen();
     snprintf(result, resultLen,
-             closed ? "Đã đóng lịch." : "Không có màn hình lịch nào đang mở.");
+             closed ? "Đã đóng màn hình." : "Không có màn hình nào đang mở.");
     return closed;
+}
+
+void screenShowList(const char* text, uint32_t holdMs) {
+    gDisplay.ShowEventList(text, holdMs);
 }
 
 bool screenAppActive() {

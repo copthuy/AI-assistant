@@ -11,15 +11,16 @@ Phần cài đặt và lệnh thoại dành cho người dùng: xem [README.md](
 Firmware là ứng dụng Arduino/PlatformIO độc lập cho **ESP32-S3 Super Mini**.
 Thiết bị kết nối trực tiếp với **Google Gemini Live** qua WebSocket, truyền PCM
 từ micro INMP441, phát âm thanh trả lời 24 kHz qua MAX98357A và điều khiển màn
-hình OLED SSD1306 128×64 với đồng hồ, thời tiết, RoboEyes và lịch.
+hình OLED SSD1306 128×64 với đồng hồ, thời tiết, RoboEyes, lịch, báo thức,
+lịch hẹn/sự kiện và đồng hồ đếm ngược.
 
 Các lựa chọn thiết kế chính:
 
 - Không có backend cloud; thiết bị nói chuyện trực tiếp với Gemini.
 - Giọng nói bán song công: micro tắt trong khi phát câu trả lời.
 - Buffer luồng âm thanh lớn và buffer nhận WebSocket nằm trong PSRAM.
-- Báo thức lặp theo tuần, âm lượng và thông tin Wi-Fi/Gemini vẫn còn sau khi
-  khởi động lại nhờ NVS.
+- Báo thức lặp theo tuần, sự kiện một lần có clip nhắc bằng giọng trợ lý, âm
+  lượng và thông tin Wi-Fi/Gemini vẫn còn sau khi khởi động lại nhờ NVS/SPIFFS.
 - Trình phát radio/podcast sở hữu I2S1 khi hoạt động; đường loa Gemini tạm dừng
   rồi được khôi phục sau.
 - Các tool Gemini được đăng ký trong một bảng trung tâm
@@ -30,8 +31,8 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.18 MB trên phân vùng app 3 MB (39.3 %) |
-| RAM nội bộ | ~74 KB trên 320 KB (23.0 %) |
+| Flash | ~1.22 MB trên phân vùng app 3 MB (40.8 %) |
+| RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
 
@@ -157,13 +158,17 @@ CONV_BOOT → CONV_CONNECTING → CONV_LISTENING ⇄ CONV_SPEAKING
 | `CONV_CONNECTING` | Đang kết nối Wi-Fi/Gemini |
 | `CONV_LISTENING` | Frame từ micro đang được gửi |
 | `CONV_SPEAKING` | Âm thanh trả lời của Gemini đang được nhận/phát |
-| `CONV_TAIL` | Dự phòng cho trạng thái đuôi phát lại |
-| `CONV_PAUSED` | Trợ lý đã dừng; Wi-Fi tắt |
-| `CONV_RADIO` | Radio hoặc podcast đang sở hữu đường âm thanh |
+| `CONV_PAUSED` | Micro tắt; phiên Gemini/Wi-Fi vẫn mở (ấm) |
+| `CONV_RADIO` | Radio/podcast sở hữu I2S1; micro tắt, phiên Gemini vẫn mở |
+
+`CONV_PAUSED` và `CONV_RADIO` **không** đóng WebSocket. `net_task` vẫn giữ TLS,
+poll server và reconnect nền nếu cần, nên GP1 mở micro gần như tức thì. Chỉ deep
+sleep mới đóng hẳn phiên.
 
 Các atomic và queue dùng chung:
 
-- `gConv`, `gTurnComplete`, `gFlushPlayback`, `gPaused`, `gStopRequested`
+- `gConv`, `gTurnComplete`, `gFlushPlayback`, `gPaused`, `gMicMuted`,
+  `gStopRequested`
 - `gLastVoiceMs`, `gLastConversationMs`
 - `gPcmOut` — buffer luồng PSRAM cho PCM 24 kHz đã giải mã
 - `gTxReady` / `gTxFree` — slot PSRAM cho JSON micro gửi đi
@@ -197,19 +202,31 @@ Gemini ──WSS──> net_task ──base64 decode──> gPcmOut ──> spea
 2. Nạp thông tin đăng nhập từ NVS.
 3. Mở portal cấu hình nếu thiếu thông tin hoặc được yêu cầu.
 4. Khởi tạo âm lượng, sleep manager, âm thanh, buffer dùng chung.
-5. Cấu hình múi giờ/SNTP, nạp báo thức, bắt báo thức đã đánh thức board.
+5. Cấu hình múi giờ/SNTP, nạp báo thức và sự kiện, bắt mục đã đánh thức board.
 6. Kết nối Wi-Fi có timeout; mở portal nếu thất bại.
-7. Chờ NTP, đồng bộ lại báo thức tuần, bắt báo thức đến hạn.
-8. Khởi tạo Gemini, thời tiết, radio, loa, micro và các task mạng.
-9. Chạy vòng lặp chính: nút, pin, thời tiết, sự kiện radio, báo thức, timeout
-   rảnh, hẹn giờ ngủ, deep sleep và cập nhật UI.
+7. Chờ NTP, đồng bộ lại báo thức tuần, bắt báo thức/sự kiện đến hạn.
+8. Khởi tạo Gemini, thời tiết, radio, loa, micro, event audio, countdown và các
+   task mạng.
+9. Chạy vòng lặp chính: nút, pin, thời tiết, sự kiện radio, báo thức, sự kiện,
+   đếm ngược, timeout rảnh, hẹn giờ ngủ, deep sleep và cập nhật UI.
 
 ### 4.1 Tạm dừng, rảnh và ngủ
 
-- `UI_IDLE_TIMEOUT_MS` (120 s) không hội thoại sẽ tạm dừng trợ lý: Gemini
-  ngắt kết nối, Wi-Fi tắt và màn hình hiện RoboEyes.
-- `SLEEP_AFTER_PAUSE_MS` (10 phút) ở trạng thái tạm dừng → deep sleep.
-- GP1 là nguồn đánh thức EXT1; báo thức đang chờ thêm một timer đánh thức.
+- `UI_IDLE_TIMEOUT_MS` (120 s) không hội thoại sẽ **tắt micro**: `gPaused=true`,
+  `CONV_PAUSED`; phiên Gemini/Wi-Fi vẫn mở và màn hình hiện RoboEyes. GP1 mở micro
+  lại ngay.
+- `SLEEP_AFTER_PAUSE_MS` (5 phút) ở trạng thái tắt micro → deep sleep. Deep sleep
+  đóng phiên; lần wake là khởi động lạnh nên Gemini phải kết nối lại.
+- GP1 là nguồn đánh thức EXT1; báo thức hoặc sự kiện đang chờ thêm một timer
+  đánh thức.
+- Khi đếm ngược đang chạy hoặc tạm dừng, quy tắc deep sleep do không hoạt động
+  bị bỏ qua để không làm mất bộ đếm.
+- Tối ưu kết nối: `WIFI_TX_POWER` dùng 17 dBm thay vì 11 dBm; NTP boot chỉ chờ
+  1 s (`alarmResync()` chạy lại khi đồng hồ đồng bộ); SPIFFS được mount sau khi
+  task mạng bắt đầu để lần format đầu không làm chậm Gemini; phiên Gemini luôn
+  được giữ ấm khi pause/radio và chỉ reconnect nền, nên GP1 không phải chờ bắt
+  tay; TLS handshake bị giới hạn 10 s để mạng xấu thất bại nhanh và thử lại thay
+  vì treo lâu.
 - Hẹn giờ của sleep manager thay thế quy tắc ngủ do không hoạt động và vẫn chạy
   khi radio đang phát.
 - Thức dậy từ deep sleep là khởi động lạnh.
@@ -302,17 +319,22 @@ Tên không tồn tại trả về `"Unknown function."`.
 |---|---|---|
 | `get_current_time` | — | Ngày/giờ/múi giờ địa phương |
 | `set_alarm` | `delay_seconds` hoặc `hour`/`minute`/`day_offset`, `days`, `except_days`, `label` | Thêm báo thức |
-| `cancel_alarm` | `id`, `all` | Hủy một/toàn bộ báo thức |
-| `list_alarms` | `count_only` | Đếm hoặc liệt kê báo thức |
+| `cancel_alarm` | `label`, `all` | Hủy một/toàn bộ báo thức theo tên (không dùng ID) |
+| `list_alarms` | `count_only` | Đếm hoặc liệt kê báo thức, mở màn hình (không đọc ID) |
+| `set_event_reminder` | `title`, `year`/`month`/`day`, `hour`/`minute`, `day_offset`, `delay_seconds`, `remind_before_minutes` | Thêm sự kiện một lần, nhắc trước 60 phút và đúng giờ |
+| `list_events` | `count_only` | Đếm hoặc đọc danh sách sự kiện, mở màn hình |
+| `cancel_event` | `title`, `all` | Hủy một/toàn bộ sự kiện theo tên (không dùng ID) |
 | `play_radio` | `channel` | Mở đài VOV/VOH |
 | `play_podcast` | `query` | Tìm và phát một tập podcast tiếng Việt |
 | `next_podcast` | — | Tập kế tiếp trong cache |
 | `previous_podcast` | — | Tập trước trong cache |
 | `show_lunar_calendar` | `day`, `month`, `year`, `day_offset` | Hiển thị/đọc ngày dương theo lịch âm |
 | `show_month_calendar` | `month`, `year` | Hiển thị lịch tháng dương |
-| `dismiss_screen` | — | Đóng màn hình lịch/âm lịch |
+| `dismiss_screen` | — | Đóng màn hình lịch/âm lịch/sự kiện |
 | `set_volume` | `percent` hoặc `change_percent` | Đặt/đổi âm lượng |
 | `get_volume` | — | Đọc âm lượng |
+| `start_countdown` | `hours`, `minutes`, `seconds` | Bắt đầu đếm ngược, tối đa 60 phút |
+| `cancel_countdown` | — | Hủy bộ đếm đang chạy/tạm dừng |
 | `set_sleep_timer` | `minutes` | Đặt/hủy đếm ngược nghỉ |
 | `cancel_sleep_timer` | — | Hủy đếm ngược nghỉ |
 | `get_sleep_timer` | — | Đọc thời gian nghỉ còn lại |
@@ -353,6 +375,9 @@ Không cần sửa mã WebSocket hay giao thức.
 | `alarm_store.*` | Lưu/nạp NVS và migrate dữ liệu cũ |
 | `alarm_schedule.*` | Mặt nạ thứ, lần reo kế tiếp, văn bản lịch |
 | `alarm.*` | Runtime báo thức, xử lý đến hạn, hành vi tool |
+| `event_reminder.*` | Sự kiện một lần, lập lịch T-1h/T0, tool và xử lý đến hạn |
+| `event_audio.*` | Capture PCM 24 kHz, lưu clip 12 kHz trong SPIFFS, phát lại |
+| `countdown.*` | Bộ đếm một lần tối đa 60 phút, tạm dừng/tiếp tục, tool hủy |
 | `radio.*` | Trình phát HLS VOV/VOH, sở hữu I2S1, task radio |
 | `podcast.*` | Tìm kiếm iTunes/Podcast Index và cache tập |
 | `volume.*` | Âm lượng 0–100 dùng chung, NVS, ánh xạ gain |
@@ -365,7 +390,8 @@ Không cần sửa mã WebSocket hay giao thức.
 `alarm_store.cpp` lưu danh sách dưới dạng JSON trong namespace NVS `alarm`, key
 `list`. Khi nạp lần đầu, module migrate các key báo thức đơn cũ (`epoch`,
 `repeat`, `hour`, `minute`, `label`). ID từ 1–10 và giữ nguyên cho đến khi bị
-xóa.
+xóa. ID chỉ dùng nội bộ: tool hủy/liệt kê làm việc bằng `label`, không đọc ID
+cho người dùng.
 
 #### Lập lịch báo thức
 
@@ -380,6 +406,61 @@ xóa.
 `alarm.cpp` quản lý mảng trong RAM và một mutex dùng chung giữa task mạng và
 task chính. Báo thức tuần tự lên lịch lại sau khi reo; báo thức một lần bị xóa.
 Báo thức trễ quá 15 phút sẽ bị bỏ qua.
+
+#### Sự kiện và nhắc nhở có giọng nói
+
+`event_reminder.cpp` giữ tối đa **5 sự kiện một lần**, lưu JSON trong namespace
+NVS `event`, key `list` (`id`, `epoch`, `remind`, `fired`, `title`). Mỗi sự kiện
+có hai mốc reo: `eventEpoch - remindBeforeMin*60` và `eventEpoch`. Hai bit
+`fired` đánh dấu mốc đã reo để không lặp lại sau khi khởi động lại. Sự kiện trễ
+quá 15 phút bị bỏ qua. `eventReminderNextEpoch()` được gộp với
+`alarmNextEpoch()` để tính timer đánh thức deep sleep. ID sự kiện chỉ dùng nội
+bộ (đặt tên file clip); tool liệt kê/hủy dùng `title`.
+
+`event_audio.cpp` mount SPIFFS và giữ buffer 144 KB trong PSRAM. Khi
+`set_event_reminder` chạy, nó bật capture; `extractAudio()` trong
+`gemini_live.cpp` tee PCM 24 kHz vào buffer. Kết thúc lượt, mẫu được hạ xuống
+12 kHz (trung bình từng cặp) và ghi thành `/evt<id>.pcm` (header + PCM) bởi task
+`evtaudio` ưu tiên thấp. Khi nhắc, file được đọc và nhân đôi mẫu để phát ở
+24 kHz. Nếu chưa có clip (model không nói, capture lỗi hoặc đang lưu), thiết bị
+vẫn reo chuông và hiện chữ.
+
+Khi nhắc, task chính **không đổi `gConv`**; chỉ bật `gMicMuted` để mic ngừng
+gửi, tạm treo đường loa Gemini bằng `speakerPathSuspend()`, phát chuông và clip
+qua `audio_out`, rồi trả I2S1 lại bằng `speakerPathResume()` và tắt `gMicMuted`.
+Nhờ vậy phiên Gemini và trạng thái UI **không bị lệch**: icon kết nối vẫn đúng và
+mic hoạt động lại ngay sau clip. Báo thức dùng cùng cơ chế (không gọi
+`pauseAssistant()` nếu thiết bị đang hoạt động), nên sau chuông báo thức vẫn nói
+chuyện được; nếu thiết bị đang tạm dừng thì vẫn giữ nguyên trạng thái tạm dừng.
+
+System instruction yêu cầu Gemini, sau khi tạo sự kiện, chỉ nói một câu ngắn
+bắt đầu bằng “Nhắc bạn:” gồm tên và thời gian; câu đó chính là clip được lưu.
+
+Mỗi lượt có tool call được đánh dấu là “đang ra lệnh”: `gemini_live.cpp` làm mới
+`gLastConversationMs`, xóa `gStopRequested` và bỏ qua bộ dò lệnh dừng cho đến
+`turnComplete`. Nhờ vậy các câu như “thôi, hủy sự kiện…” hoặc “tắt đài…” không
+làm trợ lý tạm dừng/ngắt Gemini sau khi tool chạy xong.
+
+#### Đếm ngược
+
+`countdown.cpp` giữ một bộ đếm trong RAM (không lưu qua reboot), tối đa 3600
+giây. `start_countdown` nhận `hours`/`minutes`/`seconds`; tổng lớn hơn 3600 bị
+từ chối. Khi bắt đầu, main chờ `gTurnCount` tăng và `gConv` trở về
+`CONV_LISTENING` (câu xác nhận của Gemini phát xong) rồi gọi
+`pauseAssistant()` — chỉ tắt micro, **không đóng phiên Gemini**. `countdownPoll()`
+cập nhật thời gian còn lại, bật cờ hoàn thành khi về 0; main phát
+`audioOutPlayCountdownEnd()`; sau khi chuông phát xong, `resumeAssistant()` mở
+micro lại ngay và trả màn hình về đồng hồ.
+
+GP1 khi đang chạy: `countdownPause()` + `resumeAssistant()` mở micro tức thì
+(phiên vẫn ấm); màn hình vẫn là đồng hồ đếm ngược, không hiện dòng hướng dẫn hay
+chữ “HỦY”, chỉ có icon nhỏ ở góc phải dưới (đang kết nối hoặc micro khi đã sẵn
+sàng). Người dùng nói “hủy đếm ngược”, “kết thúc”, “hủy”; model gọi
+`cancel_countdown` (hoặc bộ dò stop hủy trực tiếp khi đang tạm dừng). GP1 lần
+nữa: `countdownResume()` + `pauseAssistant()` tắt micro và tiếp tục đếm.
+
+Màn hình `Mode::Countdown` vẽ `MM:SS` bằng font đồng hồ khối, kèm nhãn trạng
+thái. Bộ đếm không sống qua deep sleep/reboot.
 
 #### Lịch âm
 
@@ -406,8 +487,8 @@ thuộc Arduino.
 
 | Module | Trách nhiệm |
 |---|---|
-| `net_task.*` | Vòng đời Wi-Fi/Gemini, backoff kết nối lại, tạm dừng radio |
-| `wifi_mgr.*` | Kết nối, điều khiển nguồn, SNTP, `timeNowLocal()`, `wifiSignalLevel()` |
+| `net_task.*` | Giữ phiên Gemini ấm, reconnect nền, backoff, drop audio khi pause/radio |
+| `wifi_mgr.*` | Kết nối Wi-Fi, SNTP, `timeNowLocal()`, `wifiSignalLevel()` |
 | `gemini_live.*` | Giao thức WebSocket Gemini Live và thiết lập phiên |
 | `gemini_tools.*` | Registry và dispatcher tool |
 | `ws_client.*` | Client RFC 6455 tối giản có ghép lại frame |
@@ -420,15 +501,17 @@ thuộc Arduino.
 |---|---|
 | `display_canvas.*` | Khởi tạo SSD1306 SPI + framebuffer/hàm vẽ cơ bản |
 | `display_text.*` | UTF-8, font dự phòng tiếng Việt/CJK, font lưới 5×7 |
-| `roboeyes_display.*` | API hiển thị công khai, vòng đời, màn hình đồng hồ/trạng thái |
+| `roboeyes_display.*` | API hiển thị công khai, vòng đời, màn hình đồng hồ/trạng thái/danh sách |
 | `roboeyes_display_impl.h` | `RoboEyesImpl` riêng dùng trong một TU |
 | `roboeyes_display_calendar.cc` | Màn hình lịch tháng dương + âm lịch |
 | `icons.h` | Bitmap pin, báo thức, kết nối, mức tín hiệu Wi-Fi |
 | `weather_icons.h` | Icon thời tiết 24×24 được tạo tự động |
 | `fonts/` | Font LVGL được tạo tự động |
 
-Các chế độ hiển thị: `Clock`, `Eyes`, `Text`, `Calendar`, `Lunar`. Màn hình
-lịch mở bằng giọng nói tự đóng sau `APP_SCREEN_HOLD_MS` (60 s).
+Các chế độ hiển thị: `Clock`, `Eyes`, `Text`, `Calendar`, `Lunar`, `Events`,
+`Countdown`.
+Màn hình lịch/danh sách nhắc nhở mở bằng giọng nói tự đóng sau
+`APP_SCREEN_HOLD_MS` (60 s).
 
 Bố cục icon trên màn hình đồng hồ:
 
@@ -468,7 +551,10 @@ Bố cục icon trên màn hình đồng hồ:
 |---|---|---|
 | `gemini` | `ssid`, `pass`, `api_key`, `tz`, `portal` | Thông tin đăng nhập + múi giờ + yêu cầu portal |
 | `alarm` | `list`, key cũ `epoch/repeat/hour/minute/label` | Danh sách báo thức |
+| `event` | `list` | Danh sách sự kiện một lần (`id/epoch/remind/fired/title`) |
 | `volume` | `percent` | Âm lượng dùng chung |
+
+Clip nhắc sự kiện nằm trong SPIFFS (`/evt<id>.pcm`), không phải NVS.
 
 Hẹn giờ của sleep manager chỉ nằm trong RAM và không sống qua khởi động lại.
 
@@ -493,9 +579,10 @@ trong README.
 
 ### 10.1 Radio
 
-`radio.cpp` chạy task riêng và sở hữu I2S1 khi hoạt động. Gemini bị ngắt kết
-nối nhưng Wi-Fi vẫn bật. Dừng phát sẽ khôi phục đường âm thanh Gemini; điều
-khiển bằng GP1 được ghi trong mục “Radio Internet” của README.
+`radio.cpp` chạy task riêng và sở hữu I2S1 khi hoạt động. Micro tắt và mọi âm
+thanh Gemini bị bỏ, nhưng **phiên Gemini/WebSocket vẫn mở** để GP1 mở micro lại
+ngay sau khi dừng phát. Điều khiển bằng GP1 được ghi trong mục “Radio Internet”
+của README.
 
 Kênh và preamp được định nghĩa trong `radio.cpp` / `config.h`:
 
@@ -530,9 +617,9 @@ Quy tắc chọn:
 - bắt đầu từ tập mới nhất trong năm kết quả liên quan đầu
 - cache tối đa 10 kết quả cho `next_podcast`/`previous_podcast`
 
-Phát lại dùng đường radio. Vì Gemini bị ngắt khi phát âm thanh, phải nhấn GP1
-trước khi nói lệnh `next_podcast`/`previous_podcast` (xem mục “Podcast” trong
-README); cache vẫn được giữ.
+Phát lại dùng đường radio. Vì micro tắt khi podcast đang phát, phải nhấn GP1 để
+dừng phát trước khi nói lệnh `next_podcast`/`previous_podcast`; phiên Gemini vẫn
+ấm nên micro mở lại ngay (xem mục “Podcast” trong README). Cache vẫn được giữ.
 
 ---
 
@@ -618,8 +705,8 @@ Sau mỗi lần liên kết firmware, post-build script
 | Vùng | Mục đích |
 |---|---|
 | `0x10000`, 3 MB | Ứng dụng |
-| `0x310000`, 960 KB | SPIFFS (hiện chưa dùng) |
-| NVS | Thông tin đăng nhập, báo thức, âm lượng |
+| `0x310000`, 960 KB | SPIFFS: clip nhắc sự kiện `/evt<id>.pcm` |
+| NVS | Thông tin đăng nhập, báo thức, sự kiện, âm lượng |
 | PSRAM | Luồng PCM (512 KB), WS RX (96 KB), TX slot, buffer radio (512 KB) |
 
 ### 12.4 Công cụ

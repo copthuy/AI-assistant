@@ -55,3 +55,21 @@ bool textContainsAnyPhrase(const char* text, const char* const* phrases,
     }
     return false;
 }
+
+bool textContainsIgnoreCase(const char* text, const char* needle) {
+    if (text == nullptr || needle == nullptr || needle[0] == '\0') {
+        return false;
+    }
+    const size_t needleLen = strlen(needle);
+    for (const char* p = text; *p != '\0'; ++p) {
+        size_t i = 0;
+        while (i < needleLen && p[i] != '\0' &&
+               lowerAscii(p[i]) == lowerAscii(needle[i])) {
+            ++i;
+        }
+        if (i == needleLen) {
+            return true;
+        }
+    }
+    return false;
+}

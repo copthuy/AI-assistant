@@ -36,6 +36,10 @@ public:
     void ShowNotification(const char* notification, int duration_ms = 3000);
     bool ShowMonthCalendar(uint32_t hold_ms);
     bool ShowMonthCalendarFor(int year, int month, uint32_t hold_ms);
+    bool ShowEventList(const char* text, uint32_t hold_ms);
+    // link: 0 = countdown running, 1 = Gemini connecting, 2 = listening.
+    void SetCountdown(int seconds, bool paused, int link = 0);
+    void ClearCountdown();
     bool ShowLunarCalendar(uint32_t hold_ms);
     bool ShowLunarCalendarFor(int year, int month, int day, uint32_t hold_ms);
     bool DismissAppScreen();
@@ -52,6 +56,8 @@ private:
         Text,
         Calendar,
         Lunar,
+        Events,
+        Countdown,
     };
 
     void StartTask();
@@ -69,6 +75,9 @@ private:
     void DrawTextScreen();
     void DrawMonthCalendar();
     void DrawLunarCalendar();
+    void DrawEventList();
+    void DrawCountdown();
+    void DrawWrappedText(const char* text);
     void DrawRadioStatus();
     void DrawPodcastStatus();
 
@@ -78,7 +87,11 @@ private:
     bool task_started_ = false;
     Mode mode_ = Mode::Clock;
     char text_[1024] = {};
+    char event_text_[256] = {};
     char status_[40] = {};
+    int countdownSeconds_ = 0;
+    bool countdownPaused_ = false;
+    int countdownLink_ = 0;
     char radio_station_[40] = {};
     int batteryPercent_ = 0;
     bool batteryValid_ = false;

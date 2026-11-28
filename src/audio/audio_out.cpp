@@ -160,6 +160,17 @@ void audioOutPlayAlarm() {
     }
 }
 
+void audioOutPlayCountdownEnd() {
+    // Three rising two-note chimes: clearly "time is up" without the length of
+    // the alarm pattern.
+    for (int i = 0; i < 3; ++i) {
+        audioOutTestTone(1046, 160);
+        delay(70);
+        audioOutTestTone(1318, 220);
+        delay(120);
+    }
+}
+
 void audioOutEnd() {
     if (installed) {
         i2s_driver_uninstall(I2S_NUM_1);

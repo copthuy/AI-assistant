@@ -86,10 +86,12 @@ void RoboEyesDisplay::SetMode(Mode mode) {
         text_until_ms_ = 0;
         text_dirty_ = false;
     }
-    if (mode != Mode::Calendar && mode != Mode::Lunar) {
+    if (mode != Mode::Calendar && mode != Mode::Lunar &&
+        mode != Mode::Events) {
         app_until_ms_ = 0;
     }
-    if (mode == Mode::Clock || mode == Mode::Calendar || mode == Mode::Lunar) {
+    if (mode == Mode::Clock || mode == Mode::Calendar || mode == Mode::Lunar ||
+        mode == Mode::Events) {
         last_clock_ms_ = 0;
     }
 }
@@ -198,6 +200,48 @@ bool RoboEyesDisplay::ShowMonthCalendarFor(int year, int month,
     return true;
 }
 
+bool RoboEyesDisplay::ShowEventList(const char* text, uint32_t hold_ms) {
+    if (!Lock(1000)) {
+        return false;
+    }
+    strncpy(event_text_, text != nullptr ? text : "", sizeof(event_text_) - 1);
+    event_text_[sizeof(event_text_) - 1] = '\0';
+    mode_ = Mode::Events;
+    app_until_ms_ = hold_ms != 0 ? millis() + hold_ms : 0;
+    last_clock_ms_ = 0;
+    text_dirty_ = false;
+    Unlock();
+    return true;
+}
+
+void RoboEyesDisplay::SetCountdown(int seconds, bool paused, int link) {
+    if (!Lock(1000)) {
+        return;
+    }
+    if (mode_ != Mode::Countdown || countdownSeconds_ != seconds ||
+        countdownPaused_ != paused || countdownLink_ != link) {
+        countdownSeconds_ = seconds < 0 ? 0 : seconds;
+        countdownPaused_ = paused;
+        countdownLink_ = link;
+        mode_ = Mode::Countdown;
+        app_until_ms_ = 0;
+        last_clock_ms_ = 0;
+        text_dirty_ = false;
+    }
+    Unlock();
+}
+
+void RoboEyesDisplay::ClearCountdown() {
+    if (!Lock(1000)) {
+        return;
+    }
+    if (mode_ == Mode::Countdown) {
+        mode_ = Mode::Clock;
+        last_clock_ms_ = 0;
+    }
+    Unlock();
+}
+
 bool RoboEyesDisplay::ShowLunarCalendar(uint32_t hold_ms) {
     if (!Lock(1000)) {
         return false;
@@ -237,7 +281,8 @@ bool RoboEyesDisplay::DismissAppScreen() {
     if (!Lock(1000)) {
         return false;
     }
-    const bool active = (mode_ == Mode::Calendar || mode_ == Mode::Lunar);
+    const bool active = (mode_ == Mode::Calendar || mode_ == Mode::Lunar ||
+                         mode_ == Mode::Events);
     if (active) {
         mode_ = Mode::Clock;
         app_until_ms_ = 0;
@@ -251,7 +296,8 @@ bool RoboEyesDisplay::IsAppScreenActive() {
     if (!Lock(50)) {
         return false;
     }
-    const bool active = (mode_ == Mode::Calendar || mode_ == Mode::Lunar);
+    const bool active = (mode_ == Mode::Calendar || mode_ == Mode::Lunar ||
+                         mode_ == Mode::Events || mode_ == Mode::Countdown);
     Unlock();
     return active;
 }
@@ -339,6 +385,10 @@ void RoboEyesDisplay::SetPowerSaveMode(bool on) {
         last_clock_ms_ = 0;
         if (mode_ == Mode::Text) {
             DrawTextScreen();
+        } else if (mode_ == Mode::Events) {
+            DrawEventList();
+        } else if (mode_ == Mode::Countdown) {
+            DrawCountdown();
         } else if (mode_ == Mode::Eyes) {
             impl_->eyes.update();
         } else {
@@ -349,12 +399,12 @@ void RoboEyesDisplay::SetPowerSaveMode(bool on) {
 }
 
 
-void RoboEyesDisplay::DrawTextScreen() {
+void RoboEyesDisplay::DrawWrappedText(const char* text) {
     impl_->canvas.clearDisplay();
     const int line_height = UI_FONT.line_height;
     int x = 0;
     int y = 0;
-    const char* p = text_;
+    const char* p = text != nullptr ? text : "";
 
     while (*p && y + line_height <= kHeight) {
         if (*p == '\r') {
@@ -421,6 +471,52 @@ void RoboEyesDisplay::DrawTextScreen() {
             }
         }
     }
+    impl_->canvas.display();
+}
+
+void RoboEyesDisplay::DrawTextScreen() {
+    DrawWrappedText(text_);
+}
+
+void RoboEyesDisplay::DrawEventList() {
+    DrawWrappedText(event_text_);
+}
+
+void RoboEyesDisplay::DrawCountdown() {
+    impl_->canvas.clearDisplay();
+
+    int minutes = countdownSeconds_ / 60;
+    const int seconds = countdownSeconds_ % 60;
+    if (minutes > 99) {
+        minutes = 99;
+    }
+    char clock[16];
+    snprintf(clock, sizeof(clock), "%02d:%02d", minutes, seconds);
+
+    const char* title = "ĐẾM NGƯỢC";
+    const int tw = TextWidth(title);
+    DrawTextAt(impl_->canvas, title, (kWidth - tw) / 2, 10);
+
+    int width = 0;
+    for (const char* p = clock; *p; ++p) {
+        width += GlyphAdvanceFont(&font_clock_block_18, (uint8_t)*p);
+    }
+    int x = (kWidth - width) / 2;
+    if (x < 0) {
+        x = 0;
+    }
+    for (const char* p = clock; *p; ++p) {
+        DrawGlyphFont(impl_->canvas, &font_clock_block_18, (uint8_t)*p, x, 26);
+        x += GlyphAdvanceFont(&font_clock_block_18, (uint8_t)*p);
+    }
+
+    // Small status icon only: connecting spinner or listening microphone.
+    if (countdownLink_ == 1) {
+        impl_->canvas.drawBitmap(kWidth - 12, 56, connectingIcon, 12, 8, 1);
+    } else if (countdownLink_ == 2) {
+        impl_->canvas.drawBitmap(kWidth - 12, 56, microIcon, 12, 8, 1);
+    }
+
     impl_->canvas.display();
 }
 
@@ -664,7 +760,8 @@ void RoboEyesDisplay::TaskLoop() {
                 text_dirty_ = false;
                 last_clock_ms_ = 0;
             }
-            if ((mode_ == Mode::Calendar || mode_ == Mode::Lunar) &&
+            if ((mode_ == Mode::Calendar || mode_ == Mode::Lunar ||
+                 mode_ == Mode::Events) &&
                 app_until_ms_ != 0 &&
                 (int32_t)(millis() - app_until_ms_) >= 0) {
                 mode_ = Mode::Clock;
@@ -689,6 +786,19 @@ void RoboEyesDisplay::TaskLoop() {
                 case Mode::Lunar:
                     if (millis() - last_clock_ms_ >= 1000) {
                         DrawLunarCalendar();
+                        last_clock_ms_ = millis();
+                    }
+                    break;
+                case Mode::Events:
+                    if (millis() - last_clock_ms_ >= 1000) {
+                        DrawEventList();
+                        last_clock_ms_ = millis();
+                    }
+                    break;
+                case Mode::Countdown:
+                    if (last_clock_ms_ == 0 ||
+                        millis() - last_clock_ms_ >= 1000) {
+                        DrawCountdown();
                         last_clock_ms_ = millis();
                     }
                     break;

@@ -13,7 +13,10 @@
 #include "battery.h"
 #include "button.h"
 #include "config.h"
+#include "countdown.h"
 #include "credentials.h"
+#include "event_audio.h"
+#include "event_reminder.h"
 #include "gemini_live.h"
 #include "mic_task.h"
 #include "net_task.h"
@@ -34,6 +37,7 @@ namespace {
 
 Gp1Button gButton;
 uint32_t gPausedAtMs = 0;
+uint32_t gUiHoldUntil = 0;
 
 void pauseAssistant() {
     gPausedAtMs = millis();
@@ -45,15 +49,43 @@ void pauseAssistant() {
     gDisplay.ShowClock("Đã dừng");
 }
 
+int countdownLinkState() {
+    if (!countdownIsPaused()) {
+        return 0;
+    }
+    const uint8_t state = gConv.load();
+    if (state == CONV_CONNECTING) {
+        return 1;
+    }
+    if (state == CONV_LISTENING) {
+        return 2;
+    }
+    return 0;
+}
+
+// Reopens the microphone. The Gemini/WebSocket session is already warm, so
+// this is instant unless the background reconnect happens to be in flight.
+void resumeAssistant() {
+    gPausedAtMs = 0;
+    gPaused.store(false);
+    gMicMuted.store(false);
+    gFlushPlayback.store(true);
+    gLastConversationMs.store(millis());
+    gLastVoiceMs.store(millis());
+    if (geminiIsConnected()) {
+        gConv.store(CONV_LISTENING);
+        gDisplay.ShowClock("Sẵn sàng");
+    } else {
+        gConv.store(CONV_CONNECTING);
+        gDisplay.ShowClock("Đang kết nối");
+    }
+}
+
 void toggleAssistantPause() {
     if (!gPaused.load()) {
         pauseAssistant();
     } else {
-        gPausedAtMs = 0;
-        gPaused.store(false);
-        gLastConversationMs.store(millis());
-        gConv.store(CONV_CONNECTING);
-        gDisplay.ShowClock("Đang kết nối");
+        resumeAssistant();
     }
 }
 
@@ -108,6 +140,58 @@ void updateClockUi(uint8_t state) {
     }
 }
 
+void triggerEventReminderIfDue() {
+    // Let the assistant finish speaking and let the confirmation clip finish
+    // saving before interrupting for a reminder.
+    if (eventAudioIsBusy() || gConv.load() == CONV_SPEAKING) {
+        return;
+    }
+    char title[EVENT_TITLE_BYTES];
+    uint8_t id = 0;
+    bool atEvent = false;
+    if (!eventReminderTakeDue((int64_t)time(nullptr), title, sizeof(title), &id,
+                              &atEvent)) {
+        return;
+    }
+
+    if (radioIsPlaying()) {
+        radioStop();
+        gDisplay.SetRadio(false);
+        gDisplay.SetPodcast(false);
+    }
+
+    // Keep the Gemini session and gConv intact. Only mute the mic and lend
+    // I2S1 to the reminder for a few seconds; gConv must not be changed here or
+    // the mic can stay off after the reminder.
+    gMicMuted.store(true);
+
+    char text[96];
+    if (atEvent) {
+        snprintf(text, sizeof(text), "Sự kiện bắt đầu\n%s", title);
+    } else {
+        snprintf(text, sizeof(text), "Nhắc nhở\n%s", title);
+    }
+    gDisplay.ShowText(text, 15000);
+    gUiHoldUntil = millis() + 15000;
+
+    // Drop any stale Gemini PCM before taking over I2S1.
+    gFlushPlayback.store(true);
+    const bool suspended = speakerPathSuspend(1000);
+    audioOutPlayChime();
+    eventAudioPlay(id);
+    if (suspended) {
+        speakerPathResume();
+    }
+    gMicMuted.store(false);
+
+    gLastVoiceMs.store(millis());
+    gLastConversationMs.store(millis());
+
+    if (atEvent) {
+        eventReminderComplete(id);
+    }
+}
+
 void triggerAlarmIfDue() {
     char label[64];
     const int64_t now = (int64_t)time(nullptr);
@@ -121,16 +205,33 @@ void triggerAlarmIfDue() {
         gDisplay.SetPodcast(false);
     }
 
+    // Keep an active Gemini session alive after the alarm, just like an event
+    // reminder. A paused device stays paused.
+    gMicMuted.store(true);
+    gFlushPlayback.store(true);
     if (!gPaused.load()) {
-        pauseAssistant();
-        delay(100);  // let the speaker task stop the Gemini stream
+        // End any in-flight reply; the speaker task will return to LISTENING
+        // once the alarm has played and the stream is drained.
+        gTurnComplete.store(true);
     }
-    gPausedAtMs = millis();
 
     char text[96];
     snprintf(text, sizeof(text), "Báo thức\n%s", label);
     gDisplay.ShowText(text, 15000);
+    gUiHoldUntil = millis() + 15000;
+
+    const bool suspended = speakerPathSuspend(1000);
     audioOutPlayAlarm();
+    if (suspended) {
+        speakerPathResume();
+    }
+    gMicMuted.store(false);
+
+    gLastVoiceMs.store(millis());
+    gLastConversationMs.store(millis());
+    if (gPaused.load()) {
+        gPausedAtMs = millis();
+    }
 }
 
 void fatal(const char* message) {
@@ -143,11 +244,22 @@ void fatal(const char* message) {
     }
 }
 
-uint64_t alarmWakeUsIfPending() {
-    const int64_t nextAlarm = alarmNextEpoch();
+uint64_t nextWakeUsIfPending() {
+    int64_t next = alarmNextEpoch();
+    const int64_t nextEvent = eventReminderNextEpoch();
+    if (nextEvent > 0 && (next == 0 || nextEvent < next)) {
+        next = nextEvent;
+    }
     const int64_t now = (int64_t)time(nullptr);
-    if (nextAlarm > now && now > (int64_t)NTP_VALID_EPOCH) {
-        return (uint64_t)(nextAlarm - now) * 1000000ULL + 2000000ULL;
+    if (now > (int64_t)NTP_VALID_EPOCH) {
+        if (next > now) {
+            return (uint64_t)(next - now) * 1000000ULL + 2000000ULL;
+        }
+        if (next > 0) {
+            // A ring is already due but was not handled (for example the
+            // assistant was speaking). Sleep only briefly, then try again.
+            return 5ULL * 1000000ULL;
+        }
     }
     return 0;
 }
@@ -170,7 +282,7 @@ bool enterDeepSleep(const char* message) {
     delay(300);
     gDisplay.SetPowerSaveMode(true);
     delay(50);
-    if (!powerEnterDeepSleep(alarmWakeUsIfPending())) {
+    if (!powerEnterDeepSleep(nextWakeUsIfPending())) {
         gDisplay.SetPowerSaveMode(false);
         gDisplay.ShowText("Lỗi chế độ ngủ", 3000);
         return false;
@@ -236,9 +348,12 @@ void setup() {
     // too, but the timezone is applied immediately even without Wi-Fi.
     timeSyncBegin();
     alarmBegin();
-    gDisplay.SetAlarmActive(alarmIsSet());
-    // A timer wake from deep sleep should sound the alarm before Wi-Fi.
+    eventReminderBegin();
+    countdownBegin();
+    gDisplay.SetAlarmActive(alarmIsSet() || eventReminderIsSet());
+    // A timer wake from deep sleep should sound the reminder before Wi-Fi.
     triggerAlarmIfDue();
+    triggerEventReminderIfDue();
 
     if (!wifiBegin(20000)) {
 #if NET_DEBUG
@@ -270,6 +385,13 @@ void setup() {
     }
     micTaskStart();
     netTaskStart();
+    // Mount SPIFFS/search for clips after the net task has started connecting.
+    // The first mount may format the partition, which must not delay Gemini.
+    eventAudioBegin();
+    eventReminderCleanupOrphanClips();
+    // A countdown/event timer that woke the board is handled now that clips
+    // can be played; the loop will also catch anything due later.
+    triggerEventReminderIfDue();
 #if NET_DEBUG
     Serial.printf("[main] tasks started heap=%u psram=%u\n",
                   (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getFreePsram());
@@ -283,18 +405,30 @@ void loop() {
     static uint32_t lastBattery = 0;
     static uint32_t lastWeather = 0;
     static uint32_t lastWifiSignal = 0;
-    static uint32_t uiHoldUntil = 0;
+
 
     const Gp1Button::Event event = gButton.update();
     if (event == Gp1Button::SHORT) {
-        if (screenAppDismiss()) {
+        if (countdownIsActive()) {
+            countdownClearPausePending();
+            if (countdownIsPaused()) {
+                countdownResume();
+                pauseAssistant();  // mute while the countdown runs
+            } else {
+                countdownPause();
+                resumeAssistant();  // warm session: unmute instantly
+            }
+            gDisplay.SetCountdown(countdownRemainingSeconds(),
+                                  countdownIsPaused(),
+                                  countdownLinkState());
+        } else if (screenAppDismiss()) {
             // Short press closes a voice-opened calendar/lunar screen.
         } else if (radioIsPlaying()) {
             radioStop();
             gDisplay.SetRadio(false);
             gDisplay.SetPodcast(false);
             gDisplay.ShowText("Đã tắt", 1500);
-            uiHoldUntil = millis() + 1500;
+            gUiHoldUntil = millis() + 1500;
         } else {
             toggleAssistantPause();
         }
@@ -303,6 +437,74 @@ void loop() {
         credentialsRequestPortal();
         delay(1000);
         ESP.restart();
+    }
+
+    countdownPoll();
+
+    // Let Gemini finish the confirmation turn, then pause the assistant so
+    // the countdown runs with Wi-Fi off. Require a new turnComplete so we do
+    // not pause before the model has even started speaking.
+    static bool countdownPauseArmed = false;
+    static uint32_t countdownPauseTurn = 0;
+    if (countdownPausePending()) {
+        if (!countdownPauseArmed) {
+            countdownPauseArmed = true;
+            countdownPauseTurn = gTurnCount.load();
+        }
+        const uint32_t pendingMs =
+            millis() - countdownPausePendingSinceMs();
+        const bool turnDone =
+            gTurnCount.load() != countdownPauseTurn &&
+            gConv.load() == CONV_LISTENING;
+        if ((turnDone && pendingMs >= 1000) || pendingMs >= 10000) {
+            if (radioIsPlaying()) {
+                radioStop();
+                gDisplay.SetRadio(false);
+                gDisplay.SetPodcast(false);
+            }
+            pauseAssistant();
+            countdownClearPausePending();
+            gDisplay.SetCountdown(countdownRemainingSeconds(),
+                                  countdownIsPaused(),
+                                  countdownLinkState());
+            countdownPauseArmed = false;
+        }
+    } else {
+        countdownPauseArmed = false;
+    }
+
+    const bool countdownCompleted = countdownTakeCompleted();
+    static bool countdownWasActive = false;
+    const bool countdownActive = countdownIsActive();
+
+    if (countdownCompleted) {
+        if (radioIsPlaying()) {
+            radioStop();
+            gDisplay.SetRadio(false);
+            gDisplay.SetPodcast(false);
+        }
+        audioOutPlayCountdownEnd();
+        gDisplay.ClearCountdown();
+        // The chime has finished: unmute and return to the clock. The Gemini
+        // session was kept warm during the countdown, so this is instant.
+        resumeAssistant();
+    }
+
+    if (countdownWasActive && !countdownActive) {
+        // Canceled from voice while paused.
+        gDisplay.ClearCountdown();
+    }
+    countdownWasActive = countdownActive;
+
+    static uint32_t lastCountdownUi = 0;
+    if (countdownActive && !radioIsPlaying() &&
+        millis() - lastCountdownUi >= 200) {
+        lastCountdownUi = millis();
+        if (millis() >= gUiHoldUntil) {
+            gDisplay.SetCountdown(countdownRemainingSeconds(),
+                                  countdownIsPaused(),
+                                  countdownLinkState());
+        }
     }
 
     if (millis() - lastBattery >= BATTERY_ADC_INTERVAL_MS) {
@@ -358,7 +560,7 @@ void loop() {
         gDisplay.SetRadio(false);
         gDisplay.SetPodcast(false);
         gDisplay.ShowText("Không mở được nội dung", 3000);
-        uiHoldUntil = millis() + 3000;
+        gUiHoldUntil = millis() + 3000;
     }
 
 
@@ -366,17 +568,26 @@ void loop() {
         processVoiceStop();
     }
 
+    static bool timeResynced = false;
+    if (!timeResynced && timeIsSynced()) {
+        timeResynced = true;
+        // NTP may land after boot; fix weekly alarm epochs once it does.
+        alarmResync();
+    }
+
     static uint32_t lastAlarmCheck = 0;
     if (millis() - lastAlarmCheck >= 1000) {
         lastAlarmCheck = millis();
         triggerAlarmIfDue();
-        gDisplay.SetAlarmActive(alarmIsSet());
+        triggerEventReminderIfDue();
+        gDisplay.SetAlarmActive(alarmIsSet() || eventReminderIsSet());
     }
 
     // Auto-pause: no conversation for two minutes means the user left. Stop
     // the session, turn Wi-Fi off, and fall back to the idle screen.
     const uint8_t state = gConv.load();
-    if (!radioIsPlaying() && state != CONV_PAUSED && state != CONV_BOOT &&
+    if (!radioIsPlaying() && !countdownIsActive() && state != CONV_PAUSED &&
+        state != CONV_BOOT &&
         millis() - gLastConversationMs.load() >= UI_IDLE_TIMEOUT_MS) {
         pauseAssistant();
     }
@@ -394,10 +605,11 @@ void loop() {
     // schedules a timer wake. If the clock is not synced we stay awake rather
     // than risk missing a stored alarm. An armed sleep-manager timer takes
     // precedence over this inactivity rule.
-    const bool alarmClockReady = !alarmIsSet() || timeIsSynced();
+    const bool alarmClockReady =
+        (!alarmIsSet() && !eventReminderIsSet()) || timeIsSynced();
     if (SLEEP_AFTER_PAUSE_MS > 0 && !sleepTimerActive() &&
-        !radioIsPlaying() && gPaused.load() && gPausedAtMs != 0 &&
-        alarmClockReady &&
+        !radioIsPlaying() && !countdownIsActive() && gPaused.load() &&
+        gPausedAtMs != 0 && alarmClockReady &&
         millis() - gPausedAtMs >= SLEEP_AFTER_PAUSE_MS) {
         if (!enterDeepSleep("Đang ngủ...")) {
             gPausedAtMs = 0;
@@ -406,7 +618,7 @@ void loop() {
 
     if (millis() - lastUi >= 100) {
         lastUi = millis();
-        if (!radioIsPlaying() && millis() >= uiHoldUntil &&
+        if (!radioIsPlaying() && millis() >= gUiHoldUntil &&
             !screenAppActive()) {
             updateClockUi(gConv.load());
         }

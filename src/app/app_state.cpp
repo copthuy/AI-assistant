@@ -7,8 +7,10 @@
 
 std::atomic<uint8_t> gConv(CONV_BOOT);
 std::atomic<bool> gTurnComplete(false);
+std::atomic<uint32_t> gTurnCount(0);
 std::atomic<bool> gFlushPlayback(false);
 std::atomic<bool> gPaused(false);
+std::atomic<bool> gMicMuted(false);
 std::atomic<bool> gStopRequested(false);
 std::atomic<uint32_t> gLastVoiceMs(0);
 std::atomic<uint32_t> gLastConversationMs(0);

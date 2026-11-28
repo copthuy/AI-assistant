@@ -17,15 +17,22 @@ enum ConvState : uint8_t {
     CONV_CONNECTING,
     CONV_LISTENING,
     CONV_SPEAKING,
-    CONV_TAIL,
     CONV_PAUSED,
     CONV_RADIO,
 };
 
 extern std::atomic<uint8_t> gConv;
 extern std::atomic<bool> gTurnComplete;
+// Incremented on every server turnComplete/interrupted event. Used by local
+// apps that need to wait for the assistant's confirmation turn to finish.
+extern std::atomic<uint32_t> gTurnCount;
 extern std::atomic<bool> gFlushPlayback;
+// True while the assistant is muted. The Gemini/WebSocket session stays open;
+// only the microphone is stopped. GP1 toggles this instantly.
 extern std::atomic<bool> gPaused;
+// Temporarily stops the mic from sending without changing gConv. Used while a
+// local reminder/alarm plays so the Gemini session and UI state stay intact.
+extern std::atomic<bool> gMicMuted;
 // Set when Gemini's input transcription contains a "stop listening" phrase.
 extern std::atomic<bool> gStopRequested;
 extern std::atomic<uint32_t> gLastVoiceMs;

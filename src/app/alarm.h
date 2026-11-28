@@ -17,9 +17,13 @@ void alarmResync();
 bool alarmSetFromTool(JsonVariantConst args, char* result, size_t resultLen);
 bool alarmCancelFromTool(JsonVariantConst args, char* result,
                          size_t resultLen);
-// Lists every alarm with its id, schedule and label. Also reports the count.
+// Lists every alarm with its schedule and label. Also reports the count.
 // With countOnly=true it returns just the number, for "có bao nhiêu báo thức".
 bool alarmList(char* result, size_t resultLen, bool countOnly = false);
+
+// Compact alarm list for the on-device screen: "Báo thức" header plus up to
+// maxLines entries, without ids.
+void alarmFormatScreen(char* out, size_t len, int maxLines);
 
 bool alarmIsSet();
 int alarmCount();
