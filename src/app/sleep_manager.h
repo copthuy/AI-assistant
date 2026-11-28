@@ -19,4 +19,12 @@ bool sleepTimerExpired();
 uint32_t sleepTimerRemainingSeconds();
 void sleepTimerClear();
 
+// Immediate deep-sleep request from the "đi ngủ"/"tắt máy" voice command. The
+// tool only arms the request; the main loop enters deep sleep after Gemini
+// finishes its short confirmation reply.
+void sleepNowRequest();
+bool sleepNowPending();
+uint32_t sleepNowPendingSinceMs();
+void sleepNowClear();
+
 #endif  // GEMINI_ESP32_SLEEP_MANAGER_H

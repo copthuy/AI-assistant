@@ -15,10 +15,14 @@ std::atomic<bool> sActive(false);
 std::atomic<uint32_t> sDeadlineMs(0);
 std::atomic<uint32_t> sDurationMinutes(0);
 
+std::atomic<bool> sSleepNowPending(false);
+std::atomic<uint32_t> sSleepNowAt(0);
+
 }  // namespace
 
 void sleepManagerBegin() {
     sleepTimerClear();
+    sleepNowClear();
 }
 
 bool sleepTimerSetFromTool(JsonVariantConst args, char* result,
@@ -91,4 +95,22 @@ void sleepTimerClear() {
     sActive.store(false);
     sDeadlineMs.store(0);
     sDurationMinutes.store(0);
+}
+
+void sleepNowRequest() {
+    sSleepNowAt.store(millis());
+    sSleepNowPending.store(true);
+}
+
+bool sleepNowPending() {
+    return sSleepNowPending.load();
+}
+
+uint32_t sleepNowPendingSinceMs() {
+    return sSleepNowAt.load();
+}
+
+void sleepNowClear() {
+    sSleepNowPending.store(false);
+    sSleepNowAt.store(0);
 }

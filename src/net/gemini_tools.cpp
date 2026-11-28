@@ -188,6 +188,11 @@ const char kDeclGetSleepTimer[] =
     "\"description\":\"Return the remaining sleep timer, if any.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
 
+const char kDeclSleepNow[] =
+    "{\"name\":\"sleep_now\","
+    "\"description\":\"Put the device into deep sleep immediately, with no delay. Use only when the user explicitly asks to sleep or power off right now, such as 'đi ngủ', 'ngủ đi', 'tắt máy', 'vào chế độ ngủ ngay', or 'deep sleep'. If the user mentions a duration such as 'sau 5 phút', use set_sleep_timer instead. Do not use for pausing the assistant. The user must press GP1 to wake the device.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
+
 // ---- Handlers -------------------------------------------------------------
 // Every handler gets the parsed args and a result buffer. Adapters below keep
 // the app modules free of Gemini/JSON details.
@@ -318,6 +323,14 @@ bool handleGetSleepTimer(JsonVariantConst, char* result, size_t resultLen) {
     return sleepTimerDescribe(result, resultLen);
 }
 
+bool handleSleepNow(JsonVariantConst, char* result, size_t resultLen) {
+    // Arm the request; the main loop sleeps after the confirmation reply has
+    // finished playing.
+    sleepNowRequest();
+    snprintf(result, resultLen, "Dạ, em chuẩn bị vào chế độ ngủ.");
+    return true;
+}
+
 struct ToolDef {
     const char* name;
     const char* declaration;
@@ -350,6 +363,7 @@ const ToolDef kTools[] = {
     {"set_sleep_timer", kDeclSetSleepTimer, handleSetSleepTimer},
     {"cancel_sleep_timer", kDeclCancelSleepTimer, handleCancelSleepTimer},
     {"get_sleep_timer", kDeclGetSleepTimer, handleGetSleepTimer},
+    {"sleep_now", kDeclSleepNow, handleSleepNow},
 };
 
 constexpr size_t kToolCount = sizeof(kTools) / sizeof(kTools[0]);

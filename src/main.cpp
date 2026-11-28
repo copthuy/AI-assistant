@@ -567,7 +567,37 @@ void loop() {
     }
 
 
-    if (!radioIsPlaying()) {
+    // Voice deep sleep: let Gemini finish the short confirmation reply, then
+    // enter deep sleep. Require a new turnComplete so we do not sleep before
+    // the model has spoken; fall back to a timeout.
+    static bool sleepNowArmed = false;
+    static uint32_t sleepNowTurn = 0;
+    if (sleepNowPending()) {
+        if (!sleepNowArmed) {
+            sleepNowArmed = true;
+            sleepNowTurn = gTurnCount.load();
+        }
+        const uint32_t pendingMs = millis() - sleepNowPendingSinceMs();
+        const bool turnDone =
+            gTurnCount.load() != sleepNowTurn &&
+            gConv.load() == CONV_LISTENING &&
+            xStreamBufferIsEmpty(gPcmOut) == pdTRUE;
+        if (((turnDone || radioIsPlaying()) && pendingMs >= 1000) ||
+            pendingMs >= 10000) {
+            sleepNowClear();
+            sleepNowArmed = false;
+            gStopRequested.store(false);
+            if (!enterDeepSleep("Đang ngủ...")) {
+                gPausedAtMs = 0;
+            }
+        }
+    } else {
+        sleepNowArmed = false;
+    }
+
+    // A pending voice sleep takes over the stop handling so "tắt máy"/"đi ngủ"
+    // does not pause the assistant first.
+    if (!radioIsPlaying() && !sleepNowPending()) {
         processVoiceStop();
     }
 

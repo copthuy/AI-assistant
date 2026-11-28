@@ -229,6 +229,13 @@ Gemini ──WSS──> net_task ──base64 decode──> gPcmOut ──> spea
   vì treo lâu.
 - Hẹn giờ của sleep manager thay thế quy tắc ngủ do không hoạt động và vẫn chạy
   khi radio đang phát.
+- Lệnh thoại `sleep_now` (“đi ngủ”, “tắt máy”) đặt cờ trong sleep manager; main
+  loop chờ lượt xác nhận của Gemini kết thúc (hoặc tối đa 10 s) rồi mới gọi
+  `enterDeepSleep()`, để câu xác nhận kịp phát. Khi radio đang phát, thiết bị ngủ
+  sau khoảng 1 s.
+- Phân biệt với hẹn giờ: câu có mốc thời gian như “đặt chế độ ngủ sau 5 phút”
+  luôn dùng `set_sleep_timer`; `sleep_now` chỉ dành cho yêu cầu ngủ ngay, không
+  có mốc thời gian. Cả hai cuối cùng đều đi qua `enterDeepSleep()`.
 - Thức dậy từ deep sleep là khởi động lạnh.
 
 Điều khiển và trạng thái dành cho người dùng: xem mục “Cách hoạt động” trong
@@ -337,9 +344,10 @@ Tên không tồn tại trả về `"Unknown function."`.
 | `get_volume` | — | Đọc âm lượng |
 | `start_countdown` | `hours`, `minutes`, `seconds` | Bắt đầu đếm ngược, tối đa 60 phút |
 | `cancel_countdown` | — | Hủy bộ đếm đang chạy/tạm dừng |
-| `set_sleep_timer` | `minutes` | Đặt/hủy đếm ngược nghỉ |
+| `set_sleep_timer` | `minutes` | Đặt/hủy đếm ngược nghỉ (có mốc thời gian) |
 | `cancel_sleep_timer` | — | Hủy đếm ngược nghỉ |
 | `get_sleep_timer` | — | Đọc thời gian nghỉ còn lại |
+| `sleep_now` | — | Vào deep sleep ngay sau câu xác nhận; không dùng khi có mốc thời gian |
 
 ### 6.3 Thêm một lệnh
 
@@ -384,7 +392,7 @@ Không cần sửa mã WebSocket hay giao thức.
 | `radio.*` | Trình phát HLS VOV/VOH, sở hữu I2S1, task radio |
 | `podcast.*` | Tìm kiếm iTunes/Podcast Index và cache tập |
 | `volume.*` | Âm lượng 0–100 dùng chung, NVS, ánh xạ gain |
-| `sleep_manager.*` | Đếm ngược deep sleep một lần |
+| `sleep_manager.*` | Hẹn giờ deep sleep một lần và lệnh ngủ ngay |
 | `lunar_calendar.*` | Chuyển dương/âm, Can Chi, tiết khí |
 | `screen_app.*` | Keo nối tool lịch/âm lịch và phân giải ngày |
 

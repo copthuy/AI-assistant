@@ -50,6 +50,8 @@ Bản build tham chiếu hiện tại:
   dừng/tiếp tục bằng GP1, hủy bằng giọng nói khi đang tạm dừng.
 - Quản lý âm lượng dùng chung cho Gemini, chuông và radio.
 - Hẹn giờ ngủ: **“đặt chế độ nghỉ sau 30 phút”**.
+- Tắt máy bằng giọng nói: **“đi ngủ”**, **“tắt máy”** — vào deep sleep ngay,
+  chạm GP1 để đánh thức.
 - Radio Internet: VOV Giao Thông TP.HCM/Hà Nội, VOV1, VOV2, VOV3, VOH FM 99.9.
 - Podcast tiếng Việt: tìm và phát tập mới nhất theo chủ đề, có tập tiếp/trước.
 - Lịch dương và lịch âm; xem lịch âm cho một ngày bất kỳ.
@@ -208,14 +210,14 @@ một chuông hai nốt.
 |---|---|---|
 | Đang nghe | Sau khi kết nối Gemini | Micro mở, hỏi bất kỳ lúc nào |
 | Tạm dừng (tắt micro) | 2 phút không hội thoại, hoặc nhấn ngắn GP1 | Tắt micro nhưng **giữ phiên Gemini/Wi-Fi**; màn hình chuyển sang RoboEyes. Nhấn GP1 để nói tiếp gần như tức thì |
-| Deep sleep | 5 phút ở trạng thái tạm dừng | Đóng phiên, tắt màn hình; chạm GP1 để đánh thức (khởi động lại, kết nối lại) |
+| Deep sleep | 5 phút ở trạng thái tạm dừng, hoặc khi ra lệnh “đi ngủ”/“tắt máy” | Đóng phiên, tắt màn hình; chạm GP1 để đánh thức (khởi động lại, kết nối lại) |
 | Radio/podcast | Khi mở đài hoặc podcast | Micro tắt, phiên Gemini vẫn mở nhưng âm thanh Gemini bị bỏ; nhấn ngắn GP1 để dừng radio (micro mở lại ngay) |
 | Hẹn giờ nghỉ | Khi hết giờ hẹn | Dừng radio, tắt micro và vào deep sleep |
 
 Trợ lý giữ phiên Gemini ấm suốt từ lúc boot đến khi deep sleep; “tạm dừng” chỉ
 tắt micro, không ngắt kết nối. Báo thức hoặc sự kiện đang chờ vẫn đánh thức được
 thiết bị khỏi deep sleep. Thiết bị không tự ngủ khi radio đang phát, trừ khi có
-hẹn giờ nghỉ.
+hẹn giờ nghỉ hoặc lệnh “đi ngủ”/“tắt máy”.
 
 ---
 
@@ -226,9 +228,10 @@ hẹn giờ nghỉ.
 Nói một trong các cụm:
 
 > “dừng”, “dừng lại”, “ngừng”, “tạm dừng”, “kết thúc”, “tạm biệt”, “thôi”,
-> “tắt”, “đi ngủ”, “không cần nữa”, “stop”, “goodbye”, …
+> “tắt”, “không cần nữa”, “stop”, “goodbye”, …
 
 Thiết bị để Gemini nói câu tạm biệt ngắn rồi mới tạm dừng (tối đa 8 giây).
+“Đi ngủ” và “tắt máy” không dùng để tạm dừng; chúng vào deep sleep ngay.
 
 ### Báo thức và nhắc nhở
 
@@ -301,6 +304,10 @@ Khi hết giờ, thiết bị dừng radio (nếu đang phát), tắt micro và 
 Báo thức hoặc sự kiện đang chờ vẫn có thể đánh thức thiết bị; sau khi wake, Gemini
 kết nối lại từ đầu.
 
+Muốn ngủ ngay, nói **“đi ngủ”**, **“ngủ đi”**, **“tắt máy”** hoặc **“vào chế độ
+ngủ”**. Thiết bị nói một câu xác nhận ngắn rồi vào deep sleep; chạm GP1 để đánh
+thức. Khác với hẹn giờ nghỉ, lệnh này có hiệu lực ngay và không lưu vào NVS.
+
 ### Radio Internet
 
 > “Mở đài VOV1”, “mở đài VOV Giao Thông”, “mở VOV2”, “mở VOH FM 99.9”.
@@ -317,7 +324,8 @@ Các kênh hỗ trợ:
 | VOH FM 99.9 | `voh_fm999` |
 
 Nhấn ngắn GP1 để tắt radio; micro mở lại ngay vì phiên Gemini vẫn được giữ ấm.
-Thiết bị không ngủ khi radio đang phát, trừ khi hẹn giờ nghỉ đã được đặt.
+Thiết bị không ngủ khi radio đang phát, trừ khi hẹn giờ nghỉ đã được đặt hoặc
+người dùng ra lệnh “đi ngủ”/“tắt máy”.
 
 ### Podcast
 

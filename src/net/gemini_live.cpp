@@ -163,11 +163,11 @@ static bool isStopCommand(const char* text) {
         "dừng", "dừng lại", "dừnglại", "ngừng", "ngưng", "tạm dừng",
         "kết thúc", "kếtthúc", "tạm biệt", "tạmbiệt", "tạm biết",
         "thôi", "tắt", "chào nhé", "chaonhé", "hẹn gặp lại", "đi nhé",
-        "đinhe", "đi ngủ", "đủ rồi", "không cần nữa",
+        "đinhe", "đủ rồi", "không cần nữa",
         // Unaccented multi-word variants
         "dung lai", "dunglai", "ket thuc", "ketthuc", "tam biet",
         "tambiet", "tam dung", "chao nhe", "chaonhe", "hen gap lai",
-        "di nhe", "dinhe", "di ngu", "du roi", "khong can nua",
+        "di nhe", "dinhe", "du roi", "khong can nua",
         // English / common
         "bye bye", "bai bai", "bye", "goodbye", "good bye", "stop",
         "see you",

@@ -76,10 +76,15 @@
     "cho việc này. Khi đếm ngược đang tạm dừng và người dùng nói 'hủy đếm " \
     "ngược', 'kết thúc', hoặc 'hủy', gọi cancel_countdown. Đếm ngược chạy khi " \
     "trợ lý tạm dừng; chạm GP1 để tạm dừng hoặc tiếp tục. " \
-    "Khi người dùng muốn hẹn giờ nghỉ hoặc ngủ như 'đặt chế độ nghỉ sau 30 phút', " \
-    "gọi set_sleep_timer với minutes. Dùng minutes=0 để hủy. " \
+    "Khi người dùng muốn hẹn giờ nghỉ hoặc ngủ như 'đặt chế độ nghỉ sau 30 " \
+    "phút' hoặc 'đặt chế độ ngủ sau 5 phút', gọi set_sleep_timer với minutes. " \
+    "Nếu câu có mốc thời gian như 'sau N phút' hoặc 'sau N giờ' thì luôn dùng " \
+    "set_sleep_timer, không dùng sleep_now. Dùng minutes=0 để hủy. " \
     "Khi hỏi còn bao lâu mới nghỉ, gọi get_sleep_timer. " \
     "Khi muốn hủy hẹn giờ nghỉ, gọi cancel_sleep_timer. " \
+    "Khi người dùng bảo đi ngủ, ngủ đi, tắt máy hoặc vào chế độ ngủ ngay mà " \
+    "không có mốc thời gian, gọi sleep_now. Đây là tắt máy thật sự; người dùng " \
+    "phải nhấn GP1 để đánh thức. Không dùng sleep_now cho hẹn giờ nghỉ. " \
     "Sau khi gọi công cụ, xác nhận ngắn gọn."
 
 #endif  // GEMINI_ESP32_SYSTEM_PROMPT_H
