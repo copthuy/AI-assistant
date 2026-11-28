@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "alarm.h"
+#include "clock_settings.h"
 #include "config.h"
 #include "countdown.h"
 #include "credentials.h"
@@ -23,6 +24,18 @@ namespace {
 const char kDeclGetCurrentTime[] =
     "{\"name\":\"get_current_time\","
     "\"description\":\"Return the current local date, time and timezone from the device. Use whenever the user asks for the current time or date.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
+
+const char kDeclSetClockFormat[] =
+    "{\"name\":\"set_clock_format\","
+    "\"description\":\"Set the clock display format. Use 12h for a 12-hour clock with SA/CH, or 24h for a 24-hour clock. Use for 'đặt kiểu giờ 12 giờ', 'chuyển sang 24 giờ', etc.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
+    "\"format\":{\"type\":\"STRING\",\"enum\":[\"12h\",\"24h\"],\"description\":\"12h or 24h.\"}"
+    "},\"required\":[\"format\"]}}";
+
+const char kDeclGetClockFormat[] =
+    "{\"name\":\"get_clock_format\","
+    "\"description\":\"Return the current clock display format (12-hour or 24-hour).\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
 
 const char kDeclSetAlarm[] =
@@ -190,6 +203,15 @@ bool handleGetCurrentTime(JsonVariantConst, char* result, size_t resultLen) {
     return false;
 }
 
+bool handleSetClockFormat(JsonVariantConst args, char* result,
+                          size_t resultLen) {
+    return clockSetFormatFromTool(args, result, resultLen);
+}
+
+bool handleGetClockFormat(JsonVariantConst, char* result, size_t resultLen) {
+    return clockDescribe(result, resultLen);
+}
+
 bool handleSetAlarm(JsonVariantConst args, char* result, size_t resultLen) {
     return alarmSetFromTool(args, result, resultLen);
 }
@@ -305,6 +327,8 @@ struct ToolDef {
 // Single source of truth: adding a command means adding one row here.
 const ToolDef kTools[] = {
     {"get_current_time", kDeclGetCurrentTime, handleGetCurrentTime},
+    {"set_clock_format", kDeclSetClockFormat, handleSetClockFormat},
+    {"get_clock_format", kDeclGetClockFormat, handleGetClockFormat},
     {"set_alarm", kDeclSetAlarm, handleSetAlarm},
     {"cancel_alarm", kDeclCancelAlarm, handleCancelAlarm},
     {"list_alarms", kDeclListAlarms, handleListAlarms},

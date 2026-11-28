@@ -564,8 +564,8 @@ void RoboEyesDisplay::DrawBattery() {
 }
 
 void RoboEyesDisplay::DrawWifiSignal() {
-    // Directly left of the battery icon (x=115), so x=104..114. Level 0 is
-    // the wifi-0 "no connection" icon.
+    // Left of the battery icon (x=115), shifted 3 px left for spacing:
+    // x=101..111. Level 0 is the wifi-0 "no connection" icon.
     int level = wifiSignalLevel_;
     if (level < 0) {
         level = 0;
@@ -573,7 +573,7 @@ void RoboEyesDisplay::DrawWifiSignal() {
     if (level > 3) {
         level = 3;
     }
-    impl_->canvas.drawBitmap(104, 0, wifiLevelIcon[level], 11, 8, 1);
+    impl_->canvas.drawBitmap(101, 0, wifiLevelIcon[level], 11, 8, 1);
 }
 
 void RoboEyesDisplay::DrawConnectionStatus() {
@@ -623,6 +623,19 @@ void RoboEyesDisplay::SetBatteryLevel(int percent, bool valid, bool charging) {
         batteryPercent_ = percent;
         batteryValid_ = valid;
         batteryCharging_ = charging;
+        if (mode_ == Mode::Clock) {
+            last_clock_ms_ = 0;
+        }
+    }
+    Unlock();
+}
+
+void RoboEyesDisplay::SetClock24Hour(bool h24) {
+    if (!Lock(1000)) {
+        return;
+    }
+    if (clock24Hour_ != h24) {
+        clock24Hour_ = h24;
         if (mode_ == Mode::Clock) {
             last_clock_ms_ = 0;
         }
@@ -698,8 +711,22 @@ void RoboEyesDisplay::DrawClock() {
 
     char time_str[8];
     char date_str[24];
+    bool haveTime = false;
+    bool pm = false;
     if (tm_now.tm_year >= 2025 - 1900) {
-        snprintf(time_str, sizeof(time_str), "%02d:%02d", tm_now.tm_hour, tm_now.tm_min);
+        haveTime = true;
+        int hour = tm_now.tm_hour;
+        pm = hour >= 12;
+        if (!clock24Hour_) {
+            hour %= 12;
+            if (hour == 0) {
+                hour = 12;
+            }
+            // 12-hour clock drops the leading zero: "1:13", not "01:13".
+            snprintf(time_str, sizeof(time_str), "%d:%02d", hour, tm_now.tm_min);
+        } else {
+            snprintf(time_str, sizeof(time_str), "%02d:%02d", hour, tm_now.tm_min);
+        }
         static const char* weekdays[] = {"Chủ Nhật", "Thứ 2", "Thứ 3", "Thứ 4",
                                          "Thứ 5", "Thứ 6", "Thứ 7"};
         snprintf(date_str, sizeof(date_str), "%s, %02d/%02d",
@@ -718,8 +745,21 @@ void RoboEyesDisplay::DrawClock() {
     int x = 0;
     const int y = 0;
     for (const char* p = time_str; *p; ++p) {
+        if (*p == ':') {
+            // Pull 3 px off each side of the colon: keep the dots centred in
+            // the tightened gap (gaps go from 9 px to 6 px on both sides).
+            DrawGlyphFont(impl_->canvas, &font_clock_block_18, (uint8_t)*p,
+                          x - 3, y);
+            x += 12;
+            continue;
+        }
         DrawGlyphFont(impl_->canvas, &font_clock_block_18, (uint8_t)*p, x, y);
         x += GlyphAdvanceFont(&font_clock_block_18, (uint8_t)*p);
+    }
+    if (haveTime && !clock24Hour_) {
+        // 5x7 SA/CH, top-aligned 3 px after the minute glyphs (x is the pen
+        // position after the time, so the suffix starts in the next cell).
+        DrawText5x7(impl_->canvas, pm ? "CH" : "SA", x, 0);
     }
 
     int date_x = 0;

@@ -12,6 +12,7 @@
 #include "audio_out.h"
 #include "battery.h"
 #include "button.h"
+#include "clock_settings.h"
 #include "config.h"
 #include "countdown.h"
 #include "credentials.h"
@@ -325,6 +326,8 @@ void setup() {
     }
 
     volumeBegin();
+    clockSettingsBegin();
+    gDisplay.SetClock24Hour(clockIs24Hour());
     sleepManagerBegin();
 
     if (ESP.getFreePsram() == 0) {
@@ -566,6 +569,13 @@ void loop() {
 
     if (!radioIsPlaying()) {
         processVoiceStop();
+    }
+
+    static bool clock24 = false;
+    const bool clock24Now = clockIs24Hour();
+    if (clock24Now != clock24) {
+        clock24 = clock24Now;
+        gDisplay.SetClock24Hour(clock24Now);
     }
 
     static bool timeResynced = false;

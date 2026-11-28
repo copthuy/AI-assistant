@@ -30,6 +30,7 @@ public:
     void SetPodcast(bool active);
     void SetBatteryLevel(int percent, bool valid, bool charging = false);
     void SetWifiSignal(int level);
+    void SetClock24Hour(bool h24);
     void SetAlarmActive(bool active);
     void SetWeather(int temperatureC, int humidity, WeatherCondition condition,
                     bool isDay, bool valid);
@@ -97,6 +98,7 @@ private:
     bool batteryValid_ = false;
     bool batteryCharging_ = false;
     int wifiSignalLevel_ = 0;
+    bool clock24Hour_ = false;
     bool alarmActive_ = false;
     int weatherTemp_ = 0;
     int weatherHumidity_ = 0;

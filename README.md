@@ -26,7 +26,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.23 MB trên phân vùng app 3 MB (40.8 %) |
+| Flash | ~1.23 MB trên phân vùng app 3 MB (40.9 %) |
 | RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
@@ -38,6 +38,7 @@ Bản build tham chiếu hiện tại:
 - Kết nối trực tiếp Gemini Live (WebSocket), gửi PCM 16 kHz và nhận PCM 24 kHz.
 - Hội thoại bán song công: micro được tắt trong lúc thiết bị đang trả lời.
 - Màn hình SSD1306 SPI 128×64: đồng hồ, ngày, pin, thời tiết, trạng thái kết nối.
+- Đồng hồ 12/24 giờ (mặc định 12 giờ, hiện SA/CH), lưu lựa chọn vào NVS.
 - **Trò chuyện trực tiếp với Gemini:** hỏi đáp bằng giọng nói theo thời gian thực, không qua server trung gian.
 - [RoboEyes](https://github.com/FluxGarage/RoboEyes) khi rảnh; giao diện tiếng Việt có dấu.
 - Dừng trợ lý bằng giọng nói: **“dừng”**, **“kết thúc”**, **“tạm biệt”**, **“stop”**, …
@@ -345,11 +346,18 @@ Màn hình lịch tự đóng sau 60 giây; nhấn ngắn GP1 cũng đóng ngay.
 
 > “Mấy giờ rồi?”, “hôm nay là ngày mấy?”, “hôm nay thứ mấy?”.
 
+> “Đặt kiểu giờ 12 giờ”, “chuyển sang 24 giờ”, “đang dùng kiểu giờ nào?”.
+
+Kiểu giờ được lưu vào NVS và giữ sau khi khởi động lại. Mặc định là 12 giờ với
+hậu tố **SA** (sáng) / **CH** (chiều).
+
 ---
 
 ## Màn hình hiển thị
 
-- Đồng hồ và ngày ở phía trên; giờ dùng font khối 3×.
+- Đồng hồ và ngày ở phía trên; giờ dùng font khối 3×. Ở chế độ 12 giờ, giờ
+  không có số 0 đứng đầu (`1:13`) và hậu tố `SA`/`CH` nằm cạnh số phút, căn
+  đỉnh. Dấu `:` được thu hẹp 3 px mỗi bên để đồng hồ gọn hơn.
 - Icon pin 16×8 ở góc phải trên, hiển thị 8 mức và khung sạc. Điện áp đầy được
   hiệu chỉnh theo board thực tế (4.18 V).
 - Icon mức tín hiệu Wi-Fi nằm ngay bên trái icon pin, lấy từ RSSI. Mất kết nối

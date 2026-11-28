@@ -43,8 +43,11 @@ const uint8_t* Glyph5x7(char c) {
     static const uint8_t kDigit9[] = {0x06, 0x49, 0x49, 0x29, 0x1E};
     static const uint8_t kSlash[] = {0x20, 0x10, 0x08, 0x04, 0x02};
     static const uint8_t kLetterT[] = {0x01, 0x01, 0x7F, 0x01, 0x01};
+    static const uint8_t kLetterA[] = {0x7E, 0x11, 0x11, 0x11, 0x7E};
     static const uint8_t kLetterC[] = {0x3E, 0x41, 0x41, 0x41, 0x22};
+    static const uint8_t kLetterH[] = {0x7F, 0x08, 0x08, 0x08, 0x7F};
     static const uint8_t kLetterN[] = {0x7F, 0x04, 0x08, 0x10, 0x7F};
+    static const uint8_t kLetterS[] = {0x46, 0x49, 0x49, 0x49, 0x31};
     static const uint8_t kSpace[] = {0x00, 0x00, 0x00, 0x00, 0x00};
 
     switch (c) {
@@ -60,8 +63,11 @@ const uint8_t* Glyph5x7(char c) {
         case '9': return kDigit9;
         case '/': return kSlash;
         case 'T': return kLetterT;
+        case 'A': return kLetterA;
         case 'C': return kLetterC;
+        case 'H': return kLetterH;
         case 'N': return kLetterN;
+        case 'S': return kLetterS;
         default: return kSpace;
     }
 }

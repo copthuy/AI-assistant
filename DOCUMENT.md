@@ -31,7 +31,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.23 MB trên phân vùng app 3 MB (40.8 %) |
+| Flash | ~1.23 MB trên phân vùng app 3 MB (40.9 %) |
 | RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
@@ -318,6 +318,8 @@ Tên không tồn tại trả về `"Unknown function."`.
 | Tool | Tham số | Mục đích |
 |---|---|---|
 | `get_current_time` | — | Ngày/giờ/múi giờ địa phương |
+| `set_clock_format` | `format` (`12h`/`24h`) | Đổi kiểu hiển thị đồng hồ, lưu NVS |
+| `get_clock_format` | — | Đọc kiểu giờ hiện tại |
 | `set_alarm` | `delay_seconds` hoặc `hour`/`minute`/`day_offset`, `days`, `except_days`, `label` | Thêm báo thức |
 | `cancel_alarm` | `label`, `all` | Hủy một/toàn bộ báo thức theo tên (không dùng ID) |
 | `list_alarms` | `count_only` | Đếm hoặc liệt kê báo thức, mở màn hình (không đọc ID) |
@@ -378,6 +380,7 @@ Không cần sửa mã WebSocket hay giao thức.
 | `event_reminder.*` | Sự kiện một lần, lập lịch T-1h/T0, tool và xử lý đến hạn |
 | `event_audio.*` | Capture PCM 24 kHz, lưu clip 12 kHz trong SPIFFS, phát lại |
 | `countdown.*` | Bộ đếm một lần tối đa 60 phút, tạm dừng/tiếp tục, tool hủy |
+| `clock_settings.*` | Kiểu giờ 12/24, lưu NVS, tool đổi/đọc |
 | `radio.*` | Trình phát HLS VOV/VOH, sở hữu I2S1, task radio |
 | `podcast.*` | Tìm kiếm iTunes/Podcast Index và cache tập |
 | `volume.*` | Âm lượng 0–100 dùng chung, NVS, ánh xạ gain |
@@ -552,6 +555,7 @@ Bố cục icon trên màn hình đồng hồ:
 | `gemini` | `ssid`, `pass`, `api_key`, `tz`, `portal` | Thông tin đăng nhập + múi giờ + yêu cầu portal |
 | `alarm` | `list`, key cũ `epoch/repeat/hour/minute/label` | Danh sách báo thức |
 | `event` | `list` | Danh sách sự kiện một lần (`id/epoch/remind/fired/title`) |
+| `clock` | `h24` | Kiểu giờ 12/24 (mặc định 12 giờ) |
 | `volume` | `percent` | Âm lượng dùng chung |
 
 Clip nhắc sự kiện nằm trong SPIFFS (`/evt<id>.pcm`), không phải NVS.
