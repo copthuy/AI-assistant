@@ -18,9 +18,11 @@ float gainForPercent(uint8_t percent) {
     if (percent == 0) {
         return 0.0f;
     }
-    // 80 % is unity gain. 100 % adds about 2 dB of headroom for quiet speech;
-    // the output path clips cleanly at full scale.
-    return (float)percent / (float)VOLUME_DEFAULT_PERCENT;
+    // 80 % is unity gain; 100 % adds about 2 dB. OUTPUT_MASTER_GAIN adds a
+    // further +5 dB; the PCM clamp prevents overflow but loud clips may
+    // distort, so this is intentionally a config knob.
+    return ((float)percent / (float)VOLUME_DEFAULT_PERCENT) *
+           OUTPUT_MASTER_GAIN;
 }
 
 uint8_t radioLevelForPercent(uint8_t percent) {

@@ -263,7 +263,7 @@ bool radioStartInTask() {
     }
     if (ok) {
         sAudio->setVolume(volumeRadioLevel());
-        sAudio->setSoftwareGain(sStartPreamp);
+        sAudio->setSoftwareGain(sStartPreamp * OUTPUT_MASTER_GAIN);
         // Bound the network stalls so radioStop() can complete promptly.
         sAudio->setConnectionTimeout(3000, 4000);
         ok = sAudio->connecttohost(sStartUrl);

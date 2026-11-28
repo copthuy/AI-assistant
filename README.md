@@ -116,7 +116,7 @@ Vertex AI.
 Lưu ý:
 
 - Key cần có quyền truy cập model Gemini Live đang dùng trong `src/config.h`
-  (`GEMINI_MODEL`, mặc định `models/gemini-3.8-live`). Nếu model
+  (`GEMINI_MODEL`, mặc định `models/gemini-3.1-flash-live-preview`). Nếu model
   chưa khả dụng cho tài khoản/khu vực của bạn, hãy đổi sang model Live khác mà
   key được phép dùng.
 - Gói miễn phí của Gemini API có giới hạn hạn mức. Nếu kết nối bị đóng ngay sau

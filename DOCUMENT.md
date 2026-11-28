@@ -628,10 +628,15 @@ dừng phát trước khi nói lệnh `next_podcast`/`previous_podcast`; phiên 
 ### 11.1 Âm lượng
 
 Một mức 0–100 dùng chung cho câu trả lời Gemini, chuông/báo thức và radio.
+`OUTPUT_MASTER_GAIN` (mặc định 1.778×, khoảng +5 dB) được nhân thêm vào cả
+đường Gemini và preamp radio/podcast. Nếu loa bị méo ở mức 100 %, giảm hệ số
+này hoặc `PODCAST_PREAMP`.
 
 - Gemini/chuông/báo thức: gain phần mềm; 80 % là mức gốc, 100 % thêm gain.
 - Radio: ánh xạ sang thang 0–21 của ESP32-audioI2S; từ 80 % trở lên là tối đa.
 - Preamp radio bù độ to khác nhau giữa các CDN; xem `RADIO_PREAMP_*`.
+- Podcast dùng `PODCAST_PREAMP` (mặc định 2.5×, khoảng +8 dB) vì nguồn
+  podcast thường nhỏ hơn các luồng radio đã hiệu chỉnh.
 
 Lưu trong namespace NVS `volume`, key `percent`. Mặc định 80 %.
 

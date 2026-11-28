@@ -283,7 +283,7 @@ bool playIndex(size_t index, char* result, size_t resultLen) {
         return false;
     }
     const Candidate& c = sCandidates[index];
-    if (!radioPlayUrl(c.url, "Podcast", 1.0f, true)) {
+    if (!radioPlayUrl(c.url, "Podcast", PODCAST_PREAMP, true)) {
         snprintf(result, resultLen, "Không mở được podcast.");
         return false;
     }

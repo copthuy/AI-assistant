@@ -84,6 +84,9 @@
 #define VOLUME_DEFAULT_PERCENT 80
 #define VOLUME_MAX_PERCENT     100
 #define VOLUME_RADIO_MAX_LEVEL 21
+// Extra master gain on top of the 0-100 % curve, about +5 dB. It helps quiet
+// sources but can clip loud material; lower it if the speaker distorts.
+#define OUTPUT_MASTER_GAIN     1.778f
 
 // Radio preamps are calibrated from 120 s EBU R128 captures of the CDN feeds,
 // targeting roughly -16 LUFS at the output and keeping true peaks below
@@ -97,6 +100,11 @@
 #define RADIO_PREAMP_VOV2       5.0f
 #define RADIO_PREAMP_VOV3       2.66f
 #define RADIO_PREAMP_VOH_FM9999 2.51f
+
+// Podcast sources are often quieter than the calibrated radio streams, and the
+// ESP32-audioI2S volume scale already reaches its maximum at the 80 % default.
+// This makeup gain (about +8 dB) is applied only to podcast playback.
+#define PODCAST_PREAMP 2.5f
 
 // ---- Podcast app ----
 // iTunes Search API is the primary source (no key); Podcast Index is an
@@ -174,7 +182,7 @@
 #define GEMINI_HOST   "generativelanguage.googleapis.com"
 #define GEMINI_PORT   443
 #define GEMINI_PATH   "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
-#define GEMINI_MODEL  "models/gemini-3.8-live"
+#define GEMINI_MODEL  "models/gemini-3.1-flash-live-preview"
 #define GEMINI_VOICE  "Zephyr"
 
 #define VAD_START_SENSITIVITY   "START_SENSITIVITY_LOW"
