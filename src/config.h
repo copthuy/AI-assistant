@@ -174,7 +174,7 @@
 #define GEMINI_HOST   "generativelanguage.googleapis.com"
 #define GEMINI_PORT   443
 #define GEMINI_PATH   "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
-#define GEMINI_MODEL  "models/gemini-3.1-flash-live-preview"
+#define GEMINI_MODEL  "models/gemini-3.8-live"
 #define GEMINI_VOICE  "Zephyr"
 
 #define VAD_START_SENSITIVITY   "START_SENSITIVITY_LOW"

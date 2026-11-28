@@ -26,7 +26,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.22 MB trên phân vùng app 3 MB (40.8 %) |
+| Flash | ~1.23 MB trên phân vùng app 3 MB (40.8 %) |
 | RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
@@ -116,7 +116,7 @@ Vertex AI.
 Lưu ý:
 
 - Key cần có quyền truy cập model Gemini Live đang dùng trong `src/config.h`
-  (`GEMINI_MODEL`, mặc định `models/gemini-3.1-flash-live-preview`). Nếu model
+  (`GEMINI_MODEL`, mặc định `models/gemini-3.8-live`). Nếu model
   chưa khả dụng cho tài khoản/khu vực của bạn, hãy đổi sang model Live khác mà
   key được phép dùng.
 - Gói miễn phí của Gemini API có giới hạn hạn mức. Nếu kết nối bị đóng ngay sau
