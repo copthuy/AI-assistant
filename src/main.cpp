@@ -19,6 +19,7 @@
 #include "event_audio.h"
 #include "event_reminder.h"
 #include "gemini_live.h"
+#include "gemini_settings.h"
 #include "mic_task.h"
 #include "net_task.h"
 #include "portal_ui.h"
@@ -328,6 +329,7 @@ void setup() {
     volumeBegin();
     clockSettingsBegin();
     gDisplay.SetClock24Hour(clockIs24Hour());
+    geminiSettingsBegin();
     sleepManagerBegin();
 
     if (ESP.getFreePsram() == 0) {
@@ -474,6 +476,33 @@ void loop() {
         }
     } else {
         countdownPauseArmed = false;
+    }
+
+    // A Gemini model change needs a fresh WebSocket session. Let the old
+    // model finish the confirmation reply, then ask the net task to reconnect
+    // with the new model.
+    static bool modelChangeArmed = false;
+    static uint32_t modelChangeTurn = 0;
+    if (geminiVersionChangePending()) {
+        if (!modelChangeArmed) {
+            modelChangeArmed = true;
+            modelChangeTurn = gTurnCount.load();
+        }
+        const uint32_t pendingMs =
+            millis() - geminiVersionChangePendingSinceMs();
+        const bool turnDone =
+            gTurnCount.load() != modelChangeTurn &&
+            gConv.load() == CONV_LISTENING &&
+            xStreamBufferIsEmpty(gPcmOut) == pdTRUE;
+        if (((turnDone || radioIsPlaying() || gPaused.load()) &&
+             pendingMs >= 1000) ||
+            pendingMs >= 15000) {
+            geminiVersionChangeClear();
+            modelChangeArmed = false;
+            geminiRequestReconnect();
+        }
+    } else {
+        modelChangeArmed = false;
     }
 
     const bool countdownCompleted = countdownTakeCompleted();

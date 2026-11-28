@@ -31,7 +31,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.23 MB trên phân vùng app 3 MB (40.9 %) |
+| Flash | ~1.23 MB trên phân vùng app 3 MB (41.0 %) |
 | RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
@@ -251,7 +251,7 @@ README.
 
 JSON setup chứa:
 
-- model (`GEMINI_MODEL`) và giọng (`GEMINI_VOICE`)
+- model (`geminiModelName()`: `GEMINI_MODEL_31` mặc định hoặc `GEMINI_MODEL_38`) và giọng (`GEMINI_VOICE`)
 - `responseModalities: ["AUDIO"]`
 - bản ghi lời nói đầu vào (input audio transcription)
 - system instruction từ `src/system_prompt.h`
@@ -265,6 +265,11 @@ registry, nên mã setup không nhúng schema. Gemini yêu cầu dạng bọc
 `"tools":[{"functionDeclarations":[...]}]`; `geminiToolsAppendDeclarations()`
 chỉ trả về danh sách bên trong, còn `sendSetup()` thêm phần bọc.
 `tools/validate_tool_declarations.py` kiểm tra cấu trúc này trước khi phát hành.
+
+`set_gemini_version` lưu lựa chọn vào NVS rồi đặt cờ đổi model; main loop chờ
+lượt xác nhận của model cũ kết thúc, sau đó `geminiRequestReconnect()` yêu cầu
+net task đóng phiên. `geminiTakeReconnectRequest()` xóa handle resumption trước
+khi kết nối lại, vì handle cũ thuộc model/setup trước.
 
 ### 5.2 Tái tạo phiên
 
@@ -327,6 +332,8 @@ Tên không tồn tại trả về `"Unknown function."`.
 | `get_current_time` | — | Ngày/giờ/múi giờ địa phương |
 | `set_clock_format` | `format` (`12h`/`24h`) | Đổi kiểu hiển thị đồng hồ, lưu NVS |
 | `get_clock_format` | — | Đọc kiểu giờ hiện tại |
+| `set_gemini_version` | `version` (`3.1`/`3.8`) | Đổi model Gemini, lưu NVS, kết nối lại |
+| `get_gemini_version` | — | Đọc phiên bản Gemini hiện tại |
 | `set_alarm` | `delay_seconds` hoặc `hour`/`minute`/`day_offset`, `days`, `except_days`, `label` | Thêm báo thức |
 | `cancel_alarm` | `label`, `all` | Hủy một/toàn bộ báo thức theo tên (không dùng ID) |
 | `list_alarms` | `count_only` | Đếm hoặc liệt kê báo thức, mở màn hình (không đọc ID) |
@@ -389,6 +396,7 @@ Không cần sửa mã WebSocket hay giao thức.
 | `event_audio.*` | Capture PCM 24 kHz, lưu clip 12 kHz trong SPIFFS, phát lại |
 | `countdown.*` | Bộ đếm một lần tối đa 60 phút, tạm dừng/tiếp tục, tool hủy |
 | `clock_settings.*` | Kiểu giờ 12/24, lưu NVS, tool đổi/đọc |
+| `gemini_settings.*` | Phiên bản Gemini 3.1/3.8, lưu NVS, tool đổi/đọc |
 | `radio.*` | Trình phát HLS VOV/VOH, sở hữu I2S1, task radio |
 | `podcast.*` | Tìm kiếm iTunes/Podcast Index và cache tập |
 | `volume.*` | Âm lượng 0–100 dùng chung, NVS, ánh xạ gain |
@@ -560,7 +568,7 @@ Bố cục icon trên màn hình đồng hồ:
 
 | Namespace | Key | Nội dung |
 |---|---|---|
-| `gemini` | `ssid`, `pass`, `api_key`, `tz`, `portal` | Thông tin đăng nhập + múi giờ + yêu cầu portal |
+| `gemini` | `ssid`, `pass`, `api_key`, `tz`, `portal`, `v38` | Thông tin đăng nhập + múi giờ + yêu cầu portal + phiên bản Gemini 3.8 |
 | `alarm` | `list`, key cũ `epoch/repeat/hour/minute/label` | Danh sách báo thức |
 | `event` | `list` | Danh sách sự kiện một lần (`id/epoch/remind/fired/title`) |
 | `clock` | `h24` | Kiểu giờ 12/24 (mặc định 12 giờ) |

@@ -6,6 +6,7 @@
 #include "countdown.h"
 #include "event_audio.h"
 #include "credentials.h"
+#include "gemini_settings.h"
 #include "gemini_tools.h"
 #include "radio.h"
 #include "secrets.h"
@@ -37,6 +38,9 @@ static const size_t SCRATCH_BYTES = 24 * 1024;
 // convention and keep the single-owner rule explicit.
 static std::atomic<bool> setupComplete(false);
 static std::atomic<bool> goAway(false);
+// Set by the main loop after a model change; the net task drops the session
+// when playback is idle, then reconnects with the new setup.
+static std::atomic<bool> reconnectRequested(false);
 // Updated in parseControl() and read in sendSetup(); both run on net_task.
 static String resumeHandle;
 
@@ -499,7 +503,7 @@ static bool sendSetup() {
               "},"
               "\"inputAudioTranscription\":{},"
               "\"systemInstruction\":{\"parts\":[{\"text\":\"",
-            GEMINI_MODEL, GEMINI_VOICE)) {
+            geminiModelName(), GEMINI_VOICE)) {
         return false;
     }
     if (!appendJsonEscaped(scratch, SCRATCH_BYTES, &used,
@@ -646,4 +650,18 @@ bool geminiBuildAudioMessage(const int16_t* pcm, size_t samples,
 bool geminiShouldRecycle() {
     return goAway.load() ||
            ws.connectedForMs() > SESSION_RECYCLE_MS;
+}
+
+void geminiRequestReconnect() {
+    reconnectRequested.store(true);
+}
+
+bool geminiTakeReconnectRequest() {
+    if (!reconnectRequested.exchange(false)) {
+        return false;
+    }
+    // A new model must start a fresh session; a resumption handle belongs to
+    // the previous model/setup.
+    resumeHandle = "";
+    return true;
 }

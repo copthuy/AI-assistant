@@ -26,7 +26,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.23 MB trên phân vùng app 3 MB (40.9 %) |
+| Flash | ~1.23 MB trên phân vùng app 3 MB (41.0 %) |
 | RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
@@ -39,6 +39,7 @@ Bản build tham chiếu hiện tại:
 - Hội thoại bán song công: micro được tắt trong lúc thiết bị đang trả lời.
 - Màn hình SSD1306 SPI 128×64: đồng hồ, ngày, pin, thời tiết, trạng thái kết nối.
 - Đồng hồ 12/24 giờ (mặc định 12 giờ, hiện SA/CH), lưu lựa chọn vào NVS.
+- Chọn phiên bản Gemini 3.1/3.8 bằng giọng nói (mặc định 3.1), lưu NVS.
 - **Trò chuyện trực tiếp với Gemini:** hỏi đáp bằng giọng nói theo thời gian thực, không qua server trung gian.
 - [RoboEyes](https://github.com/FluxGarage/RoboEyes) khi rảnh; giao diện tiếng Việt có dấu.
 - Dừng trợ lý bằng giọng nói: **“dừng”**, **“kết thúc”**, **“tạm biệt”**, **“stop”**, …
@@ -118,10 +119,11 @@ Vertex AI.
 
 Lưu ý:
 
-- Key cần có quyền truy cập model Gemini Live đang dùng trong `src/config.h`
-  (`GEMINI_MODEL`, mặc định `models/gemini-3.1-flash-live-preview`). Nếu model
-  chưa khả dụng cho tài khoản/khu vực của bạn, hãy đổi sang model Live khác mà
-  key được phép dùng.
+- Key cần có quyền truy cập model Gemini Live đang dùng. Firmware hỗ trợ
+  `GEMINI_MODEL_31` (`models/gemini-3.1-flash-live-preview`, mặc định) và
+  `GEMINI_MODEL_38` (`models/gemini-3.8-live`) trong `src/config.h`; có thể đổi
+  bằng giọng nói. Nếu model chưa khả dụng cho tài khoản/khu vực của bạn, hãy
+  chọn model Live khác mà key được phép dùng.
 - Gói miễn phí của Gemini API có giới hạn hạn mức. Nếu kết nối bị đóng ngay sau
   khi gửi setup, kiểm tra hạn mức/quyền của key trước.
 - **Không chia sẻ key** và **không commit** `include/secrets.h` lên GitHub.
@@ -358,6 +360,16 @@ Màn hình lịch tự đóng sau 60 giây; nhấn ngắn GP1 cũng đóng ngay.
 
 Kiểu giờ được lưu vào NVS và giữ sau khi khởi động lại. Mặc định là 12 giờ với
 hậu tố **SA** (sáng) / **CH** (chiều).
+
+### Phiên bản Gemini
+
+> “Đổi gemini 3.8”, “đổi mô hình 3.8”, “đổi phiên bản 3.1”,
+> “đang dùng mô hình nào?”.
+
+Mặc định là **3.1** (`models/gemini-3.1-flash-live-preview`); bản 3.8 dùng
+`models/gemini-3.8-live`. Lựa chọn được lưu vào NVS. Vì model nằm trong gói setup
+của WebSocket, thiết bị nói một câu xác nhận ngắn rồi mới kết nối lại phiên mới
+(vài giây); phiên cũ không được resume sang model khác.
 
 ---
 

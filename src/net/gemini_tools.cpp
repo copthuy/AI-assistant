@@ -9,6 +9,7 @@
 #include "countdown.h"
 #include "credentials.h"
 #include "event_reminder.h"
+#include "gemini_settings.h"
 #include "podcast.h"
 #include "radio.h"
 #include "screen_app.h"
@@ -36,6 +37,18 @@ const char kDeclSetClockFormat[] =
 const char kDeclGetClockFormat[] =
     "{\"name\":\"get_clock_format\","
     "\"description\":\"Return the current clock display format (12-hour or 24-hour).\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
+
+const char kDeclSetGeminiVersion[] =
+    "{\"name\":\"set_gemini_version\","
+    "\"description\":\"Switch the Gemini Live model version. The device reconnects after the confirmation. Default is 3.1. Use for 'đổi gemini 3.8', 'đổi mô hình 3.8', 'đổi phiên bản 3.8', 'chuyển sang mô hình 3.1', and similar requests.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
+    "\"version\":{\"type\":\"STRING\",\"enum\":[\"3.1\",\"3.8\"],\"description\":\"Gemini model version: 3.1 or 3.8.\"}"
+    "},\"required\":[\"version\"]}}";
+
+const char kDeclGetGeminiVersion[] =
+    "{\"name\":\"get_gemini_version\","
+    "\"description\":\"Return the Gemini model version currently in use.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
 
 const char kDeclSetAlarm[] =
@@ -217,6 +230,16 @@ bool handleGetClockFormat(JsonVariantConst, char* result, size_t resultLen) {
     return clockDescribe(result, resultLen);
 }
 
+bool handleSetGeminiVersion(JsonVariantConst args, char* result,
+                            size_t resultLen) {
+    return geminiSetVersionFromTool(args, result, resultLen);
+}
+
+bool handleGetGeminiVersion(JsonVariantConst, char* result,
+                            size_t resultLen) {
+    return geminiDescribeVersion(result, resultLen);
+}
+
 bool handleSetAlarm(JsonVariantConst args, char* result, size_t resultLen) {
     return alarmSetFromTool(args, result, resultLen);
 }
@@ -342,6 +365,8 @@ const ToolDef kTools[] = {
     {"get_current_time", kDeclGetCurrentTime, handleGetCurrentTime},
     {"set_clock_format", kDeclSetClockFormat, handleSetClockFormat},
     {"get_clock_format", kDeclGetClockFormat, handleGetClockFormat},
+    {"set_gemini_version", kDeclSetGeminiVersion, handleSetGeminiVersion},
+    {"get_gemini_version", kDeclGetGeminiVersion, handleGetGeminiVersion},
     {"set_alarm", kDeclSetAlarm, handleSetAlarm},
     {"cancel_alarm", kDeclCancelAlarm, handleCancelAlarm},
     {"list_alarms", kDeclListAlarms, handleListAlarms},

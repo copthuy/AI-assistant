@@ -131,6 +131,16 @@ void netTask(void*) {
 
         geminiPoll(20);
 
+        // A model change asks for a fresh session. Wait until playback is idle
+        // so the old model's confirmation is not cut off.
+        if (xStreamBufferIsEmpty(gPcmOut) == pdTRUE &&
+            gConv.load() != CONV_SPEAKING &&
+            geminiTakeReconnectRequest()) {
+            if (geminiIsConnected()) {
+                geminiDisconnect();
+            }
+        }
+
         if (geminiShouldRecycle() &&
             (gConv.load() == CONV_LISTENING || gConv.load() == CONV_PAUSED ||
              gConv.load() == CONV_RADIO) &&
