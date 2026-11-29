@@ -28,8 +28,13 @@
 #define I2S_SPK_LRC_PIN    12
 #define I2S_SPK_DIN_PIN    13
 
-// Onboard WS2812. It is explicitly turned off in setup.
-#define STATUS_LED_PIN     48
+// Onboard WS2812. It is explicitly turned off in setup and can be switched
+// from voice ("bật đèn"/"tắt đèn"). This is the default colour used when the
+// user does not name one; "mở đèn đỏ", "bật đèn xanh dương", ... change it.
+#define STATUS_LED_PIN          48
+#define STATUS_LED_DEFAULT_R    255
+#define STATUS_LED_DEFAULT_G    220
+#define STATUS_LED_DEFAULT_B    160
 
 // 240 MHz keeps the audio path, TLS, and local wake-word inference responsive.
 // Lower it to 160 MHz to save power if the wake-word latency is still acceptable.

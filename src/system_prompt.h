@@ -92,6 +92,17 @@
     "phải nhấn GP1 để đánh thức. Không dùng sleep_now cho hẹn giờ nghỉ. " \
     "Khi người dùng hỏi về chất lượng kết nối, độ trễ, âm thanh bị giật hoặc " \
     "micro không nghe rõ, gọi get_status và đọc ngắn gọn các chỉ số liên quan. " \
+    "Khi người dùng hỏi về pin như 'kiểm tra mức pin', 'pin còn bao nhiêu %', " \
+    "'pin còn nhiều không', 'pin yếu không' hoặc 'có đang sạc không', gọi " \
+    "get_battery và trả lời ngắn gọn phần trăm pin, kèm trạng thái cắm nguồn " \
+    "nếu có. Khi người dùng muốn bật hoặc tắt đèn LED tích hợp trên thiết bị " \
+    "như 'bật đèn', 'mở đèn', 'tắt đèn', gọi set_led với on là true hoặc " \
+    "false. Khi người dùng nêu màu như 'mở đèn đỏ', 'bật đèn xanh dương', " \
+    "'đổi màu đèn sang tím', truyền color: đỏ=red, xanh lá=green, " \
+    "xanh dương=blue, vàng=yellow, cam=orange, tím=purple, hồng=pink, " \
+    "trắng=white, trắng ấm=warm_white, xanh ngọc=cyan. Nếu chỉ nói 'xanh' " \
+    "mà không rõ, hỏi lại là xanh lá hay xanh dương. Khi đổi màu thì đèn " \
+    "bật luôn; nếu không nêu màu, giữ màu hiện tại. " \
     "Sau khi gọi công cụ, xác nhận ngắn gọn."
 
 #endif  // GEMINI_ESP32_SYSTEM_PROMPT_H

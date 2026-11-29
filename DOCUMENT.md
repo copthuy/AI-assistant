@@ -31,7 +31,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.23 MB trên phân vùng app 3 MB (41.1 %) |
+| Flash | ~1.24 MB trên phân vùng app 3 MB (41.3 %) |
 | RAM nội bộ | ~74 KB trên 320 KB (23.3 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
@@ -361,6 +361,8 @@ Tên không tồn tại trả về `"Unknown function."`.
 | `set_volume` | `percent` hoặc `change_percent` | Đặt/đổi âm lượng |
 | `get_volume` | - | Đọc âm lượng |
 | `get_status` | - | Đọc RSSI, số lần reconnect, frame mic bị mất, underrun, RAM/PSRAM và uptime |
+| `get_battery` | - | Đọc phần trăm pin, điện áp và trạng thái cắm nguồn USB |
+| `set_led` | `on`, `color` | Bật/tắt và đổi màu đèn LED WS2812 tích hợp |
 | `start_countdown` | `hours`, `minutes`, `seconds` | Bắt đầu đếm ngược, tối đa 60 phút |
 | `cancel_countdown` | - | Hủy bộ đếm đang chạy/tạm dừng |
 | `set_sleep_timer` | `minutes` | Đặt/hủy đếm ngược nghỉ (có mốc thời gian) |
@@ -397,7 +399,8 @@ Không cần sửa mã WebSocket hay giao thức.
 |---|---|
 | `app_state.*` | Atomic dùng chung, luồng PCM, queue TX, cấp phát PSRAM |
 | `button.*` | Chống dội 30 ms, sự kiện nhấn ngắn/dài GP1 |
-| `battery.*` | ADC GP2, chia áp, ước lượng phần trăm/đang sạc |
+| `battery.*` | ADC GP2, chia áp, ước lượng phần trăm/đang sạc, tool đọc pin |
+| `status_led.*` | Bật/tắt và đổi màu WS2812 tích hợp (GP48) bằng giọng nói; tự tắt khi vào màn hình RoboEyes nghỉ |
 | `portal_ui.*` | Vòng lặp portal blocking; hiện màn hình QR + hướng dẫn kết nối |
 | `power.*` | Deep sleep và nguồn đánh thức |
 | `alarm_types.h` | Bản ghi `Alarm` và hằng số |

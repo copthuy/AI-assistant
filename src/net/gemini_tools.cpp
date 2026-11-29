@@ -5,6 +5,7 @@
 
 #include "alarm.h"
 #include "app_state.h"
+#include "battery.h"
 #include "clock_settings.h"
 #include "config.h"
 #include "countdown.h"
@@ -15,6 +16,7 @@
 #include "radio.h"
 #include "screen_app.h"
 #include "sleep_manager.h"
+#include "status_led.h"
 #include "volume.h"
 #include "wifi_mgr.h"
 
@@ -34,6 +36,19 @@ const char kDeclGetStatus[] =
     "{\"name\":\"get_status\","
     "\"description\":\"Report device diagnostics: Wi-Fi signal, reconnect counts, dropped microphone frames, playback underruns, free memory and uptime. Use when the user asks about connection quality, lag, choppy or interrupted audio, microphone problems, or 'kiểm tra thiết bị'.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
+
+const char kDeclGetBattery[] =
+    "{\"name\":\"get_battery\","
+    "\"description\":\"Return the battery percentage, voltage and whether USB power is connected. Use when the user asks about the battery, for example 'kiểm tra mức pin', 'pin còn bao nhiêu %', 'pin còn nhiều không', 'pin yếu không', 'có đang sạc không', or 'kiểm tra pin'.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
+
+const char kDeclSetLed[] =
+    "{\"name\":\"set_led\","
+    "\"description\":\"Turn the built-in LED on or off and optionally set its colour. Use on=true for 'bật đèn', 'mở đèn'; on=false for 'tắt đèn'. Pass color for 'mở đèn đỏ', 'bật đèn xanh dương', 'đổi màu đèn sang tím'. Map Vietnamese colour words to the enum: đỏ=red, xanh lá=green, xanh dương=blue, vàng=yellow, cam=orange, tím=purple, hồng=pink, trắng=white, trắng ấm=warm_white, xanh ngọc=cyan. If the user says only 'xanh' and the meaning is unclear, ask whether they mean xanh lá or xanh dương. Without color, keep the current colour (warm white by default).\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
+    "\"on\":{\"type\":\"BOOLEAN\",\"description\":\"true turns the LED on, false turns it off. Omit to change colour and turn it on.\"},"
+    "\"color\":{\"type\":\"STRING\",\"enum\":[\"warm_white\",\"white\",\"red\",\"green\",\"blue\",\"yellow\",\"orange\",\"purple\",\"pink\",\"cyan\"],\"description\":\"LED colour: warm_white (trắng ấm, default), white, red (đỏ), green (xanh lá), blue (xanh dương), yellow (vàng), orange (cam), purple (tím), pink (hồng), cyan (xanh ngọc).\"}"
+    "}}}";
 
 const char kDeclSetClockFormat[] =
     "{\"name\":\"set_clock_format\","
@@ -263,6 +278,14 @@ bool handleGetStatus(JsonVariantConst, char* result, size_t resultLen) {
     return true;
 }
 
+bool handleGetBattery(JsonVariantConst, char* result, size_t resultLen) {
+    return batteryDescribe(result, resultLen);
+}
+
+bool handleSetLed(JsonVariantConst args, char* result, size_t resultLen) {
+    return statusLedSetFromTool(args, result, resultLen);
+}
+
 bool handleSetClockFormat(JsonVariantConst args, char* result,
                           size_t resultLen) {
     return clockSetFormatFromTool(args, result, resultLen);
@@ -406,6 +429,8 @@ struct ToolDef {
 const ToolDef kTools[] = {
     {"get_current_time", kDeclGetCurrentTime, handleGetCurrentTime},
     {"get_status", kDeclGetStatus, handleGetStatus},
+    {"get_battery", kDeclGetBattery, handleGetBattery},
+    {"set_led", kDeclSetLed, handleSetLed},
     {"set_clock_format", kDeclSetClockFormat, handleSetClockFormat},
     {"get_clock_format", kDeclGetClockFormat, handleGetClockFormat},
     {"set_gemini_version", kDeclSetGeminiVersion, handleSetGeminiVersion},

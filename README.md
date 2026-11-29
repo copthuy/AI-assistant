@@ -26,7 +26,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.23 MB trên phân vùng app 3 MB (41.1 %) |
+| Flash | ~1.24 MB trên phân vùng app 3 MB (41.3 %) |
 | RAM nội bộ | ~74 KB trên 320 KB (23.3 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
@@ -50,6 +50,10 @@ Bản build tham chiếu hiện tại:
 - Đếm ngược/hẹn giờ ngắn tối đa 60 phút với màn hình đồng hồ số; tạm
   dừng/tiếp tục bằng GP1, hủy bằng giọng nói khi đang tạm dừng.
 - Quản lý âm lượng dùng chung cho Gemini, chuông và radio.
+- Kiểm tra mức pin bằng giọng nói: **“kiểm tra mức pin”**, **“pin còn bao nhiêu %”**.
+- Bật/tắt đèn LED tích hợp bằng giọng nói: **“bật đèn”**, **“tắt đèn”**.
+- Đổi màu đèn LED: **“mở đèn đỏ”**, **“bật đèn xanh dương”**, **“đổi màu đèn sang tím”**.
+- Đèn tự tắt khi thiết bị chuyển sang màn hình RoboEyes nghỉ.
 - Radio Internet: VOV Giao Thông TP.HCM/Hà Nội, VOV1, VOV2, VOV3, VOH FM 99.9.
 - Podcast tiếng Việt: tìm và phát tập mới nhất theo chủ đề, có tập tiếp/trước.
 - Lịch dương và lịch âm; xem lịch âm cho một ngày bất kỳ.

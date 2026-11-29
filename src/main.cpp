@@ -29,6 +29,7 @@
 #include "screen_app.h"
 #include "sleep_manager.h"
 #include "speaker_task.h"
+#include "status_led.h"
 #include "volume.h"
 #include "weather.h"
 #include "wifi_mgr.h"
@@ -40,6 +41,7 @@ namespace {
 Gp1Button gButton;
 uint32_t gPausedAtMs = 0;
 uint32_t gUiHoldUntil = 0;
+bool gIdleEyes = false;
 
 void pauseAssistant() {
     gPausedAtMs = millis();
@@ -126,12 +128,27 @@ void updateClockUi(uint8_t state) {
     const bool recentVoice =
         millis() - gLastVoiceMs.load() < UI_VOICE_STATUS_MS;
 
+    // RoboEyes is the idle/rest screen. Turn the LED off on the transition,
+    // not on every loop, so the user can still switch it back on by voice
+    // while the eyes are showing.
+    const bool eyesNow =
+        (state == CONV_LISTENING || state == CONV_PAUSED ||
+         state == CONV_CONNECTING) &&
+        sinceConversation >= UI_IDLE_TIMEOUT_MS;
+    if (eyesNow) {
+        if (!gIdleEyes) {
+            gIdleEyes = true;
+            statusLedSet(false);
+        }
+        gDisplay.ShowEyes();
+        return;
+    }
+    gIdleEyes = false;
+
     if (state == CONV_LISTENING || state == CONV_PAUSED) {
         // The idle timeout wins over the local voice indicator. This makes the
         // face appear after two minutes even if room noise raises the RMS.
-        if (sinceConversation >= UI_IDLE_TIMEOUT_MS) {
-            gDisplay.ShowEyes();
-        } else if (recentVoice && state == CONV_LISTENING) {
+        if (recentVoice && state == CONV_LISTENING) {
             gDisplay.ShowClock("Đang nghe");
         } else if (state == CONV_PAUSED) {
             gDisplay.ShowClock("Đã dừng");
@@ -142,11 +159,7 @@ void updateClockUi(uint8_t state) {
         gLastConversationMs.store(millis());
         gDisplay.ShowClock("Đang nói");
     } else if (state == CONV_CONNECTING) {
-        if (sinceConversation >= UI_IDLE_TIMEOUT_MS) {
-            gDisplay.ShowEyes();
-        } else {
-            gDisplay.ShowClock("Đang kết nối");
-        }
+        gDisplay.ShowClock("Đang kết nối");
     } else if (state == CONV_BOOT) {
         gDisplay.ShowClock("Khởi động");
     }
@@ -309,7 +322,7 @@ void setup() {
     delay(300);
 
     // The onboard WS2812 latches its last colour across reset; force it off.
-    neopixelWrite(STATUS_LED_PIN, 0, 0, 0);
+    statusLedSet(false);
     gButton.begin();
 
     analogReadResolution(12);
