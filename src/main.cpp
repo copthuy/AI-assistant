@@ -357,8 +357,13 @@ void setup() {
     timeSyncBegin();
     alarmBegin();
     eventReminderBegin();
+#if NET_DEBUG
+    Serial.printf("[main] alarms=%d events=%d\n", alarmCount(),
+                  eventReminderCount());
+#endif
     countdownBegin();
-    gDisplay.SetAlarmActive(alarmIsSet() || eventReminderIsSet());
+    gDisplay.SetAlarmActive(alarmIsSet());
+    gDisplay.SetEventActive(eventReminderIsSet());
     // A timer wake from deep sleep should sound the reminder before Wi-Fi.
     triggerAlarmIfDue();
     triggerEventReminderIfDue();
@@ -644,7 +649,8 @@ void loop() {
         lastAlarmCheck = millis();
         triggerAlarmIfDue();
         triggerEventReminderIfDue();
-        gDisplay.SetAlarmActive(alarmIsSet() || eventReminderIsSet());
+        gDisplay.SetAlarmActive(alarmIsSet());
+    gDisplay.SetEventActive(eventReminderIsSet());
     }
 
     // Auto-pause: no conversation for two minutes means the user left. Stop

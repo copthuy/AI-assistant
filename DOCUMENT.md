@@ -553,7 +553,9 @@ Bố cục icon trên màn hình đồng hồ:
   RSSI qua `wifiSignalLevel()`: ≥ `WIFI_SIGNAL_FULL_DBM` (−65 dBm) hiện đầy,
   ≥ `WIFI_SIGNAL_67_DBM` (−75 dBm) hiện 67 %, còn lại hiện 33 %. Khi Wi-Fi
   tắt/tạm dừng hoặc mất kết nối, hiện `wifi-0`.
-- **Icon báo thức:** nằm ngay bên phải chữ số giờ, căn đáy với chữ số giờ.
+- **Icon nhắc nhở:** icon chuông nằm ngay bên phải chữ số giờ, căn đáy với
+  chữ số giờ, khi có báo thức. Khi có sự kiện/lịch hẹn, icon cờ nằm trên dòng
+  ngày, căn đáy với chữ ngày. Hai icon có thể hiện cùng lúc.
 - **Góc dưới bên phải:** icon trạng thái (micro, stop, connecting, speaker)
   hoặc icon radio/podcast khi đang phát.
 

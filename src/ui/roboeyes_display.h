@@ -32,6 +32,7 @@ public:
     void SetWifiSignal(int level);
     void SetClock24Hour(bool h24);
     void SetAlarmActive(bool active);
+    void SetEventActive(bool active);
     void SetWeather(int temperatureC, int humidity, WeatherCondition condition,
                     bool isDay, bool valid);
     void ShowNotification(const char* notification, int duration_ms = 3000);
@@ -100,6 +101,7 @@ private:
     int wifiSignalLevel_ = 0;
     bool clock24Hour_ = false;
     bool alarmActive_ = false;
+    bool eventActive_ = false;
     int weatherTemp_ = 0;
     int weatherHumidity_ = 0;
     WeatherCondition weatherCondition_ = WeatherCondition::Cloudy;

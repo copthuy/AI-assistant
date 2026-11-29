@@ -108,8 +108,8 @@ void RoboEyesDisplay::DrawBattery() {
 }
 
 void RoboEyesDisplay::DrawWifiSignal() {
-    // Left of the battery icon (x=115). Icons are centered in a 12 px slot:
-    // x=100..111, leaving 3 px of spacing before the battery icon.
+    // Left of the battery icon (x=115), centered in the old 11 px slot:
+    // 9 px wide icons occupy x=102..110.
     int level = wifiSignalLevel_;
     if (level < 0) {
         level = 0;
@@ -118,7 +118,7 @@ void RoboEyesDisplay::DrawWifiSignal() {
         level = 3;
     }
     const int width = wifiLevelWidth[level];
-    const int x = 100 + (12 - width) / 2;
+    const int x = 101 + (11 - width) / 2;
     CanvasRef().drawBitmap(x, 0, wifiLevelIcon[level], width, 8, 1);
 }
 
@@ -153,6 +153,19 @@ void RoboEyesDisplay::SetAlarmActive(bool active) {
     }
     if (alarmActive_ != active) {
         alarmActive_ = active;
+        if (mode_ == Mode::Clock) {
+            last_clock_ms_ = 0;
+        }
+    }
+    Unlock();
+}
+
+void RoboEyesDisplay::SetEventActive(bool active) {
+    if (!Lock(1000)) {
+        return;
+    }
+    if (eventActive_ != active) {
+        eventActive_ = active;
         if (mode_ == Mode::Clock) {
             last_clock_ms_ = 0;
         }

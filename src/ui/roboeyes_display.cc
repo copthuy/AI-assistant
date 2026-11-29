@@ -571,6 +571,15 @@ void RoboEyesDisplay::DrawClock() {
         // Bottom-aligned with the 24 px clock digits, just right of the hour.
         impl_->canvas.drawBitmap(93, 16, alarmIcon, 8, 8, 1);
     }
+    if (eventActive_) {
+        // Events use a flag on the date line. The Vietnamese UI font has
+        // line_height=15 and base_line=3, and the date is drawn at y=20, so
+        // its baseline is y=32. Bottom-align the 8 px flag to that baseline.
+        constexpr int kDateY = 20;
+        const int dateBaseline =
+            kDateY + UI_FONT.line_height - UI_FONT.base_line;
+        impl_->canvas.drawBitmap(93, dateBaseline - 8, flagIcon, 8, 8, 1);
+    }
     if (radio_active_) {
         DrawRadioStatus();
     } else if (podcast_active_) {

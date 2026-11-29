@@ -249,10 +249,12 @@ bool handleGetStatus(JsonVariantConst, char* result, size_t resultLen) {
     const uint32_t minutes = (upSec / 60) % 60;
 
     snprintf(result, resultLen,
-             "%s. Kết nối lại %u lần, làm mới phiên %u lần. Mất frame mic %u, "
-             "hụt âm thanh %u, tràn WebSocket %u. Buffer phát %u ms. "
-             "RAM %u KB, PSRAM %u KB. Đã chạy %u ngày %u giờ %u phút.",
-             wifi, (unsigned)gReconnects.load(), (unsigned)gRecycles.load(),
+             "%s. Báo thức %d, sự kiện %d. Kết nối lại %u lần, làm mới phiên "
+             "%u lần. Mất frame mic %u, hụt âm thanh %u, tràn WebSocket %u. "
+             "Buffer phát %u ms. RAM %u KB, PSRAM %u KB. Đã chạy %u ngày %u "
+             "giờ %u phút.",
+             wifi, alarmCount(), eventReminderCount(),
+             (unsigned)gReconnects.load(), (unsigned)gRecycles.load(),
              (unsigned)gDroppedChunks.load(), (unsigned)gUnderruns.load(),
              (unsigned)gOverflows.load(), (unsigned)bufferedMs,
              (unsigned)(ESP.getFreeHeap() / 1024),

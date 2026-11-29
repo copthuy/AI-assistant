@@ -384,8 +384,9 @@ của WebSocket, thiết bị nói một câu xác nhận ngắn rồi mới k�
   hiệu chỉnh theo board thực tế (4.18 V).
 - Icon mức tín hiệu Wi-Fi nằm ngay bên trái icon pin, lấy từ RSSI. Mất kết nối
   hiện `wifi-0`.
-- Khi có báo thức hoặc sự kiện đang chờ, icon báo thức 8×8 xuất hiện bên phải
-  chữ số giờ, căn đáy với chữ số.
+- Khi có báo thức đang chờ, icon chuông 8×8 xuất hiện bên phải chữ số giờ,
+  căn đáy với chữ số. Khi có sự kiện/lịch hẹn, icon cờ 8×8 nằm trên dòng ngày,
+  căn đáy với chữ ngày. Hai icon có thể hiện cùng lúc.
 - Icon trạng thái ở góc phải dưới: micro (đang nghe), stop (micro đang tắt,
   nhưng phiên Gemini vẫn ấm), vòng tròn mũi tên (đang kết nối), loa (đang nói).
 - Danh sách báo thức hoặc sự kiện mở bằng giọng nói sẽ hiện riêng trên màn
