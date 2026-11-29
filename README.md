@@ -36,13 +36,13 @@ Bản build tham chiếu hiện tại:
 ## Tính năng
 
 - Kết nối trực tiếp Gemini Live (WebSocket), gửi PCM 16 kHz và nhận PCM 24 kHz.
+- **Trò chuyện trực tiếp với Gemini:** hỏi đáp bằng giọng nói theo thời gian thực, không qua server trung gian.
 - Hội thoại bán song công: micro được tắt trong lúc thiết bị đang trả lời.
+- Dừng trợ lý bằng giọng nói: **“dừng”**, **“kết thúc”**, **“tạm biệt”**, **“stop”**, …
 - Màn hình SSD1306 SPI 128×64: đồng hồ, ngày, pin, thời tiết, trạng thái kết nối.
 - Đồng hồ 12/24 giờ (mặc định 12 giờ, hiện SA/CH), lưu lựa chọn vào NVS.
-- Chọn phiên bản Gemini 3.1/3.8 bằng giọng nói (mặc định 3.1), lưu NVS.
-- **Trò chuyện trực tiếp với Gemini:** hỏi đáp bằng giọng nói theo thời gian thực, không qua server trung gian.
 - RoboEyes khi rảnh; giao diện tiếng Việt có dấu.
-- Dừng trợ lý bằng giọng nói: **“dừng”**, **“kết thúc”**, **“tạm biệt”**, **“stop”**, …
+- Chọn phiên bản Gemini 3.1/3.8 bằng giọng nói (mặc định 3.1), lưu NVS.
 - Báo thức/nhắc nhở: nhiều lịch, lặp theo thứ, trừ ngày, lưu NVS.
 - Lịch hẹn/sự kiện một lần: nhắc trước 60 phút và đúng giờ, lưu lại câu nhắc
   bằng giọng của trợ lý và phát lại khi đến hạn.
@@ -50,14 +50,14 @@ Bản build tham chiếu hiện tại:
 - Đếm ngược/hẹn giờ ngắn tối đa 60 phút với màn hình đồng hồ số; tạm
   dừng/tiếp tục bằng GP1, hủy bằng giọng nói khi đang tạm dừng.
 - Quản lý âm lượng dùng chung cho Gemini, chuông và radio.
-- Hẹn giờ ngủ: **“đặt chế độ nghỉ sau 30 phút”**.
-- Tắt máy bằng giọng nói: **“đi ngủ”**, **“tắt máy”** - vào deep sleep ngay,
-  chạm GP1 để đánh thức.
 - Radio Internet: VOV Giao Thông TP.HCM/Hà Nội, VOV1, VOV2, VOV3, VOH FM 99.9.
 - Podcast tiếng Việt: tìm và phát tập mới nhất theo chủ đề, có tập tiếp/trước.
 - Lịch dương và lịch âm; xem lịch âm cho một ngày bất kỳ.
 - Portal cấu hình Wi-Fi ngay trên thiết bị, có chọn múi giờ.
 - Tự động tắt micro sau 2 phút không hội thoại; phiên Gemini vẫn giữ ấm.
+- Hẹn giờ ngủ: **“đặt chế độ nghỉ sau 30 phút”**; hết giờ tự vào deep sleep.
+- Tắt máy bằng giọng nói: **“đi ngủ”**, **“tắt máy”** - vào deep sleep ngay,
+  chạm GP1 để đánh thức.
 - Deep sleep sau 5 phút tạm dừng; chạm GP1 để đánh thức (khởi động lại và kết
   nối lại Gemini).
 
