@@ -360,6 +360,7 @@ Tên không tồn tại trả về `"Unknown function."`.
 | `dismiss_screen` | - | Đóng màn hình lịch/âm lịch/sự kiện |
 | `set_volume` | `percent` hoặc `change_percent` | Đặt/đổi âm lượng |
 | `get_volume` | - | Đọc âm lượng |
+| `get_status` | - | Đọc RSSI, số lần reconnect, frame mic bị mất, underrun, RAM/PSRAM và uptime |
 | `start_countdown` | `hours`, `minutes`, `seconds` | Bắt đầu đếm ngược, tối đa 60 phút |
 | `cancel_countdown` | - | Hủy bộ đếm đang chạy/tạm dừng |
 | `set_sleep_timer` | `minutes` | Đặt/hủy đếm ngược nghỉ (có mốc thời gian) |
@@ -442,8 +443,9 @@ Báo thức trễ quá 15 phút sẽ bị bỏ qua.
 `event_reminder.cpp` giữ tối đa **5 sự kiện một lần**, lưu JSON trong namespace
 NVS `event`, key `list` (`id`, `epoch`, `remind`, `fired`, `title`). Mỗi sự kiện
 có hai mốc reo: `eventEpoch - remindBeforeMin*60` và `eventEpoch`. Hai bit
-`fired` đánh dấu mốc đã reo để không lặp lại sau khi khởi động lại. Sự kiện trễ
-quá 15 phút bị bỏ qua. `eventReminderNextEpoch()` được gộp với
+`fired` đánh dấu mốc đã reo để không lặp lại sau khi khởi động lại. Nếu T0 đã
+reo nhưng chưa hoàn tất mà thiết bị reset, bit T0 được xóa để sự kiện reo lại
+một lần nếu vẫn còn trong cửa sổ 15 phút. Sự kiện trễ quá 15 phút bị bỏ qua. `eventReminderNextEpoch()` được gộp với
 `alarmNextEpoch()` để tính timer đánh thức deep sleep. ID sự kiện chỉ dùng nội
 bộ (đặt tên file clip); tool liệt kê/hủy dùng `title`.
 

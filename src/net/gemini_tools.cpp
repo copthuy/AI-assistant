@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "alarm.h"
+#include "app_state.h"
 #include "clock_settings.h"
 #include "config.h"
 #include "countdown.h"
@@ -17,6 +18,8 @@
 #include "volume.h"
 #include "wifi_mgr.h"
 
+#include <WiFi.h>
+
 namespace {
 
 // ---- Function declarations ------------------------------------------------
@@ -25,6 +28,11 @@ namespace {
 const char kDeclGetCurrentTime[] =
     "{\"name\":\"get_current_time\","
     "\"description\":\"Return the current local date, time and timezone from the device. Use whenever the user asks for the current time or date.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
+
+const char kDeclGetStatus[] =
+    "{\"name\":\"get_status\","
+    "\"description\":\"Report device diagnostics: Wi-Fi signal, reconnect counts, dropped microphone frames, playback underruns, free memory and uptime. Use when the user asks about connection quality, lag, choppy or interrupted audio, microphone problems, or 'kiểm tra thiết bị'.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
 
 const char kDeclSetClockFormat[] =
@@ -221,6 +229,38 @@ bool handleGetCurrentTime(JsonVariantConst, char* result, size_t resultLen) {
     return false;
 }
 
+bool handleGetStatus(JsonVariantConst, char* result, size_t resultLen) {
+    char wifi[48];
+    if (wifiIsConnected()) {
+        snprintf(wifi, sizeof(wifi), "Wi-Fi OK, RSSI %d dBm", WiFi.RSSI());
+    } else {
+        snprintf(wifi, sizeof(wifi), "Wi-Fi mất kết nối");
+    }
+
+    uint32_t bufferedMs = 0;
+    if (gPcmOut != nullptr) {
+        bufferedMs = (uint32_t)(xStreamBufferBytesAvailable(gPcmOut) /
+                                (SPK_SAMPLE_RATE * 2 / 1000));
+    }
+
+    const uint32_t upSec = millis() / 1000;
+    const uint32_t days = upSec / 86400;
+    const uint32_t hours = (upSec / 3600) % 24;
+    const uint32_t minutes = (upSec / 60) % 60;
+
+    snprintf(result, resultLen,
+             "%s. Kết nối lại %u lần, làm mới phiên %u lần. Mất frame mic %u, "
+             "hụt âm thanh %u, tràn WebSocket %u. Buffer phát %u ms. "
+             "RAM %u KB, PSRAM %u KB. Đã chạy %u ngày %u giờ %u phút.",
+             wifi, (unsigned)gReconnects.load(), (unsigned)gRecycles.load(),
+             (unsigned)gDroppedChunks.load(), (unsigned)gUnderruns.load(),
+             (unsigned)gOverflows.load(), (unsigned)bufferedMs,
+             (unsigned)(ESP.getFreeHeap() / 1024),
+             (unsigned)(ESP.getFreePsram() / 1024), (unsigned)days,
+             (unsigned)hours, (unsigned)minutes);
+    return true;
+}
+
 bool handleSetClockFormat(JsonVariantConst args, char* result,
                           size_t resultLen) {
     return clockSetFormatFromTool(args, result, resultLen);
@@ -363,6 +403,7 @@ struct ToolDef {
 // Single source of truth: adding a command means adding one row here.
 const ToolDef kTools[] = {
     {"get_current_time", kDeclGetCurrentTime, handleGetCurrentTime},
+    {"get_status", kDeclGetStatus, handleGetStatus},
     {"set_clock_format", kDeclSetClockFormat, handleSetClockFormat},
     {"get_clock_format", kDeclGetClockFormat, handleGetClockFormat},
     {"set_gemini_version", kDeclSetGeminiVersion, handleSetGeminiVersion},

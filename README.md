@@ -273,7 +273,9 @@ phát lại khi nhắc. Khi nhắc, thiết bị tạm tắt micro vài giây đ
 **vẫn giữ kết nối Gemini**; phiên làm việc không bị tạm dừng và micro hoạt động
 lại ngay sau clip. Báo thức cũng giữ phiên Gemini nếu thiết bị đang hoạt động.
 Các lệnh tạo/liệt kê/hủy sự kiện không kích hoạt chế độ dừng, kể cả khi câu nói
-có “thôi” hoặc “tắt”. Sự kiện bị lỡ quá 15 phút sẽ được bỏ qua. Khác với báo
+có “thôi” hoặc “tắt”. Sự kiện bị lỡ quá 15 phút sẽ được bỏ qua. Nếu thiết bị
+reset ngay sau khi reo T0 nhưng chưa hoàn tất, sự kiện sẽ reo lại một lần nếu
+vẫn còn trong 15 phút. Khác với báo
 thức, sự kiện không lặp theo tuần.
 
 ### Đếm ngược
@@ -495,6 +497,14 @@ Nếu bootloader bị hỏng, ghi thêm các file trong
 
 - Kiểm tra múi giờ trong portal. Lịch âm dùng UTC+7.
 - Lịch âm tính theo quy ước Việt Nam; có thể khác lịch Trung Quốc ở một số năm.
+
+### Kiểm tra tình trạng thiết bị
+
+> “Kiểm tra kết nối”, “kiểm tra thiết bị”, “âm thanh bị giật”, “micro không nghe rõ”.
+
+Thiết bị gọi `get_status` và đọc RSSI, số lần reconnect, frame mic bị mất,
+underrun, dung lượng RAM/PSRAM còn trống và thời gian hoạt động. Hữu ích khi
+không có cáp USB để xem log.
 
 ### Chẩn đoán nâng cao
 

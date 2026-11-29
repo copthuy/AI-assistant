@@ -90,6 +90,8 @@
     "Khi người dùng bảo đi ngủ, ngủ đi, tắt máy hoặc vào chế độ ngủ ngay mà " \
     "không có mốc thời gian, gọi sleep_now. Đây là tắt máy thật sự; người dùng " \
     "phải nhấn GP1 để đánh thức. Không dùng sleep_now cho hẹn giờ nghỉ. " \
+    "Khi người dùng hỏi về chất lượng kết nối, độ trễ, âm thanh bị giật hoặc " \
+    "micro không nghe rõ, gọi get_status và đọc ngắn gọn các chỉ số liên quan. " \
     "Sau khi gọi công cụ, xác nhận ngắn gọn."
 
 #endif  // GEMINI_ESP32_SYSTEM_PROMPT_H

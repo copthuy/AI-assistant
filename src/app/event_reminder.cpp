@@ -222,12 +222,10 @@ void load() {
             continue;
         }
         e.hasClip = eventAudioHasClip(e.id);
-        // A T0 ring that was marked but not completed means the device reset
-        // between the announcement and cleanup; drop it.
-        if ((e.fired & 0x02) != 0) {
-            eventAudioDelete(e.id);
-            continue;
-        }
+        // T0 was announced but the event was not completed before the device
+        // reset. Clear the T0 bit so it can ring once more; if the grace
+        // window has already passed, eventReminderTakeDue() drops it.
+        e.fired &= ~0x02;
         sEvents[sCount++] = e;
     }
 }
