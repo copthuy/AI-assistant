@@ -1,22 +1,22 @@
-# Sen — Trợ lý AI tiếng Việt trên ESP32-S3 (Gemini Live)
+# Sen - Trợ lý AI tiếng Việt trên ESP32-S3 (Gemini Live)
 
 **Sen** là trợ lý giọng nói AI tiếng Việt tự làm, chạy trực tiếp trên
-**ESP32-S3 Super Mini** — không cần server trung gian. Thiết bị kết nối thẳng
+**ESP32-S3 Super Mini** - không cần server trung gian. Thiết bị kết nối thẳng
 với **Google Gemini Live** qua WebSocket, thu âm từ INMP441, phát âm thanh
 24 kHz qua MAX98357A và hiển thị đồng hồ, thời tiết,
 RoboEyes, lịch dương/lịch
 âm trên màn hình SSD1306 128×64.
 
 Hỏi đáp, đặt báo thức, lịch hẹn/sự kiện, nghe radio VOV, phát podcast tiếng
-Việt, xem lịch âm — tất cả bằng giọng nói, gọn trong một hộp in 3D để bàn. Mọi
+Việt, xem lịch âm - tất cả bằng giọng nói, gọn trong một hộp in 3D để bàn. Mọi
 cấu hình Wi-Fi/API key, báo thức, sự kiện và âm lượng được lưu trong NVS và vẫn
 còn sau khi khởi động lại.
 
-> Tên **Sen** lấy từ hoa sen — biểu tượng Việt Nam, ngắn và dễ nhớ.
+> Tên **Sen** lấy từ hoa sen - biểu tượng Việt Nam, ngắn và dễ nhớ.
 > Tài liệu kiến trúc và chi tiết code dành cho lập trình viên:
 > [DOCUMENT.md](DOCUMENT.md).
 
-![Sen — trợ lý AI tiếng Việt trên ESP32-S3: thiết bị hoàn chỉnh trong hộp in 3D và các linh kiện](images/thanh-phan.jpg)
+![Sen - trợ lý AI tiếng Việt trên ESP32-S3: thiết bị hoàn chỉnh trong hộp in 3D và các linh kiện](images/thanh-phan.jpg)
 
 *Thiết bị hoàn chỉnh và các linh kiện: ESP32-S3 Super Mini, OLED SSD1306, micro
 INMP441, amplifier MAX98357A, cảm biến chạm, pin LiPo và loa.*
@@ -51,7 +51,7 @@ Bản build tham chiếu hiện tại:
   dừng/tiếp tục bằng GP1, hủy bằng giọng nói khi đang tạm dừng.
 - Quản lý âm lượng dùng chung cho Gemini, chuông và radio.
 - Hẹn giờ ngủ: **“đặt chế độ nghỉ sau 30 phút”**.
-- Tắt máy bằng giọng nói: **“đi ngủ”**, **“tắt máy”** — vào deep sleep ngay,
+- Tắt máy bằng giọng nói: **“đi ngủ”**, **“tắt máy”** - vào deep sleep ngay,
   chạm GP1 để đánh thức.
 - Radio Internet: VOV Giao Thông TP.HCM/Hà Nội, VOV1, VOV2, VOV3, VOH FM 99.9.
 - Podcast tiếng Việt: tìm và phát tập mới nhất theo chủ đề, có tập tiếp/trước.
@@ -165,7 +165,7 @@ pio device list
 Thông tin đăng nhập được lưu trong NVS (namespace `gemini`) và không mất khi
 reset.
 
-### Cách 1 — Portal trên thiết bị
+### Cách 1 - Portal trên thiết bị
 
 Khi chưa có Wi-Fi/API key, hoặc giữ GP1 khoảng 3 giây:
 
@@ -177,7 +177,7 @@ Khi chưa có Wi-Fi/API key, hoặc giữ GP1 khoảng 3 giây:
 
 Nếu mạng đã lưu không truy cập được, portal sẽ tự mở ở lần khởi động sau.
 
-### Cách 2 — Ghi sẵn trong `include/secrets.h`
+### Cách 2 - Ghi sẵn trong `include/secrets.h`
 
 ```c
 #define WIFI_SSID      "ten-wifi-2.4ghz"
@@ -286,7 +286,7 @@ thức, sự kiện không lặp theo tuần.
 | “Hủy đếm ngược” / “Kết thúc” / “Hủy” khi đang tạm dừng | Hủy bộ đếm |
 
 Tối đa **60 phút**. Khi đếm ngược chạy, micro tắt nhưng **phiên Gemini vẫn giữ
-ấm**; màn hình hiện đồng hồ số. Chạm **GP1** để tạm dừng — micro mở lại gần như
+ấm**; màn hình hiện đồng hồ số. Chạm **GP1** để tạm dừng - micro mở lại gần như
 tức thì (icon micro ở góc phải dưới); nói “kết thúc” / “hủy” / “hủy đếm ngược”;
 chạm lần nữa để tiếp tục. Khi hết giờ, thiết bị phát chuông rồi mở micro trở lại
 và về màn hình chính.
@@ -296,7 +296,7 @@ và về màn hình chính.
 > “Tăng âm lượng lên 80%”, “giảm âm lượng”, “giảm âm lượng xuống 50%”,
 > “âm lượng hiện tại bao nhiêu”.
 
-Một mức 0–100 % dùng chung cho Gemini, chuông/báo thức và radio.
+Một mức 0-100 % dùng chung cho Gemini, chuông/báo thức và radio.
 
 ### Hẹn giờ nghỉ / ngủ
 
@@ -458,7 +458,7 @@ Nếu bootloader bị hỏng, ghi thêm các file trong
 
 ### Âm thanh trả lời bị ngắt quãng
 
-- Firmware dùng ring PCM PSRAM 768 KB và prebuffer thích nghi 500–2000 ms:
+- Firmware dùng ring PCM PSRAM 768 KB và prebuffer thích nghi 500-2000 ms:
   prebuffer tự tăng sau lượt bị hụt frame và giảm sau lượt phát sạch.
 - Wi-Fi yếu là nguyên nhân phổ biến. Kiểm tra icon tín hiệu hoặc bật
   `NET_DEBUG 1` để xem RSSI; đưa thiết bị lại gần router.
@@ -514,7 +514,7 @@ trong NVS. Danh sách đầy đủ các hạn chế:
 ## Giấy phép và ghi công
 
 - Bản quyền: © 2026 copthuy.
-- Mã nguồn dự án: GPL-3.0 — xem [LICENSE](LICENSE).
+- Mã nguồn dự án: GPL-3.0 - xem [LICENSE](LICENSE).
 - `ESP32-audioI2S` 2.0.6: GPL-3.0.
 - `lvgl`: MIT.
 - `ArduinoJson`: MIT.

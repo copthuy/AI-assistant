@@ -1,4 +1,4 @@
-# Trợ lý giọng nói Gemini Live trên ESP32-S3 — Tài liệu phát triển
+# Trợ lý giọng nói Gemini Live trên ESP32-S3 - Tài liệu phát triển
 
 Tài liệu này mô tả chi tiết bên trong firmware: phần cứng, tác vụ, luồng dữ
 liệu, ranh giới module, gọi tool Gemini, lưu trữ, hệ thống build và quy ước.
@@ -87,7 +87,7 @@ Ghi chú đấu dây:
 
 ### 2.3 Sạc pin
 
-Board ESP32-S3 Super Mini có mạch sạc Li-ion 1S tích hợp (thường là TP4054 —
+Board ESP32-S3 Super Mini có mạch sạc Li-ion 1S tích hợp (thường là TP4054 -
 kiểm tra kỹ biến thể board). Mặt sau board có hai pad **`B+`** và **`B-`** để
 hàn trực tiếp cell Li-ion/LiPo 3.7 V (đầy 4.2 V); board tự sạc qua USB-C.
 
@@ -174,9 +174,9 @@ Các atomic và queue dùng chung:
 - `gConv`, `gTurnComplete`, `gFlushPlayback`, `gPaused`, `gMicMuted`,
   `gStopRequested`
 - `gLastVoiceMs`, `gLastConversationMs`
-- `gPcmOut` — buffer luồng PSRAM cho PCM 24 kHz đã giải mã
-- `gTxReady` / `gTxFree` — slot PSRAM cho JSON micro gửi đi
-- `gWsRxBuf` — buffer ghép lại WebSocket trong PSRAM
+- `gPcmOut` - buffer luồng PSRAM cho PCM 24 kHz đã giải mã
+- `gTxReady` / `gTxFree` - slot PSRAM cho JSON micro gửi đi
+- `gWsRxBuf` - buffer ghép lại WebSocket trong PSRAM
 - Bộ đếm: `gDroppedChunks`, `gOverflows`, `gReconnects`, `gRecycles`, `gUnderruns`
 
 ### 3.3 Luồng dữ liệu âm thanh
@@ -190,7 +190,7 @@ Gemini ──WSS──> net_task ──base64 decode──> gPcmOut ──> spea
 ```
 
 - `mic_task` chỉ gửi âm thanh ở trạng thái `CONV_LISTENING`.
-- `speaker_task` nạp trước thích nghi 500–2000 ms trước khi phát: mục tiêu
+- `speaker_task` nạp trước thích nghi 500-2000 ms trước khi phát: mục tiêu
   tăng 250 ms sau một lượt bị hụt frame và giảm 100 ms sau lượt sạch. Trong
   lượt, task giữ trạng thái primed; buffer cạn tạm thời chỉ gây một khoảng
   lặng ngắn ở DMA, không nạp lại toàn bộ prebuffer. Sau mỗi lượt task ghi
@@ -340,11 +340,11 @@ Tên không tồn tại trả về `"Unknown function."`.
 
 | Tool | Tham số | Mục đích |
 |---|---|---|
-| `get_current_time` | — | Ngày/giờ/múi giờ địa phương |
+| `get_current_time` | - | Ngày/giờ/múi giờ địa phương |
 | `set_clock_format` | `format` (`12h`/`24h`) | Đổi kiểu hiển thị đồng hồ, lưu NVS |
-| `get_clock_format` | — | Đọc kiểu giờ hiện tại |
+| `get_clock_format` | - | Đọc kiểu giờ hiện tại |
 | `set_gemini_version` | `version` (`3.1`/`3.8`) | Đổi model Gemini, lưu NVS, kết nối lại |
-| `get_gemini_version` | — | Đọc phiên bản Gemini hiện tại |
+| `get_gemini_version` | - | Đọc phiên bản Gemini hiện tại |
 | `set_alarm` | `delay_seconds` hoặc `hour`/`minute`/`day_offset`, `days`, `except_days`, `label` | Thêm báo thức |
 | `cancel_alarm` | `label`, `all` | Hủy một/toàn bộ báo thức theo tên (không dùng ID) |
 | `list_alarms` | `count_only` | Đếm hoặc liệt kê báo thức, mở màn hình (không đọc ID) |
@@ -353,19 +353,19 @@ Tên không tồn tại trả về `"Unknown function."`.
 | `cancel_event` | `title`, `all` | Hủy một/toàn bộ sự kiện theo tên (không dùng ID) |
 | `play_radio` | `channel` | Mở đài VOV/VOH |
 | `play_podcast` | `query` | Tìm và phát một tập podcast tiếng Việt |
-| `next_podcast` | — | Tập kế tiếp trong cache |
-| `previous_podcast` | — | Tập trước trong cache |
+| `next_podcast` | - | Tập kế tiếp trong cache |
+| `previous_podcast` | - | Tập trước trong cache |
 | `show_lunar_calendar` | `day`, `month`, `year`, `day_offset` | Hiển thị/đọc ngày dương theo lịch âm |
 | `show_month_calendar` | `month`, `year` | Hiển thị lịch tháng dương |
-| `dismiss_screen` | — | Đóng màn hình lịch/âm lịch/sự kiện |
+| `dismiss_screen` | - | Đóng màn hình lịch/âm lịch/sự kiện |
 | `set_volume` | `percent` hoặc `change_percent` | Đặt/đổi âm lượng |
-| `get_volume` | — | Đọc âm lượng |
+| `get_volume` | - | Đọc âm lượng |
 | `start_countdown` | `hours`, `minutes`, `seconds` | Bắt đầu đếm ngược, tối đa 60 phút |
-| `cancel_countdown` | — | Hủy bộ đếm đang chạy/tạm dừng |
+| `cancel_countdown` | - | Hủy bộ đếm đang chạy/tạm dừng |
 | `set_sleep_timer` | `minutes` | Đặt/hủy đếm ngược nghỉ (có mốc thời gian) |
-| `cancel_sleep_timer` | — | Hủy đếm ngược nghỉ |
-| `get_sleep_timer` | — | Đọc thời gian nghỉ còn lại |
-| `sleep_now` | — | Vào deep sleep ngay sau câu xác nhận; không dùng khi có mốc thời gian |
+| `cancel_sleep_timer` | - | Hủy đếm ngược nghỉ |
+| `get_sleep_timer` | - | Đọc thời gian nghỉ còn lại |
+| `sleep_now` | - | Vào deep sleep ngay sau câu xác nhận; không dùng khi có mốc thời gian |
 
 ### 6.3 Thêm một lệnh
 
@@ -410,7 +410,7 @@ Không cần sửa mã WebSocket hay giao thức.
 | `gemini_settings.*` | Phiên bản Gemini 3.1/3.8, lưu NVS, tool đổi/đọc |
 | `radio.*` | Trình phát HLS VOV/VOH, sở hữu I2S1, task radio |
 | `podcast.*` | Tìm kiếm iTunes/Podcast Index và cache tập |
-| `volume.*` | Âm lượng 0–100 dùng chung, NVS, ánh xạ gain |
+| `volume.*` | Âm lượng 0-100 dùng chung, NVS, ánh xạ gain |
 | `sleep_manager.*` | Hẹn giờ deep sleep một lần và lệnh ngủ ngay |
 | `lunar_calendar.*` | Chuyển dương/âm, Can Chi, tiết khí |
 | `screen_app.*` | Keo nối tool lịch/âm lịch và phân giải ngày |
@@ -419,7 +419,7 @@ Không cần sửa mã WebSocket hay giao thức.
 
 `alarm_store.cpp` lưu danh sách dưới dạng JSON trong namespace NVS `alarm`, key
 `list`. Khi nạp lần đầu, module migrate các key báo thức đơn cũ (`epoch`,
-`repeat`, `hour`, `minute`, `label`). ID từ 1–10 và giữ nguyên cho đến khi bị
+`repeat`, `hour`, `minute`, `label`). ID từ 1-10 và giữ nguyên cho đến khi bị
 xóa. ID chỉ dùng nội bộ: tool hủy/liệt kê làm việc bằng `label`, không đọc ID
 cho người dùng.
 
@@ -428,7 +428,7 @@ cho người dùng.
 `alarm_schedule.cpp`:
 
 - phân tích `days`/`except_days` (tên, `T2`…`CN`, hoặc số tiếng Việt
-  2–7 = thứ 2–thứ 7, 8/1 = Chủ Nhật)
+  2-7 = thứ 2-thứ 7, 8/1 = Chủ Nhật)
 - tính lần reo tuần kế tiếp bằng `mktime()` (an toàn với DST)
 - tính báo thức một lần `hour:minute` với `day_offset`
 - định dạng văn bản lịch cho kết quả tool
@@ -477,7 +477,7 @@ làm trợ lý tạm dừng/ngắt Gemini sau khi tool chạy xong.
 giây. `start_countdown` nhận `hours`/`minutes`/`seconds`; tổng lớn hơn 3600 bị
 từ chối. Khi bắt đầu, main chờ `gTurnCount` tăng và `gConv` trở về
 `CONV_LISTENING` (câu xác nhận của Gemini phát xong) rồi gọi
-`pauseAssistant()` — chỉ tắt micro, **không đóng phiên Gemini**. `countdownPoll()`
+`pauseAssistant()` - chỉ tắt micro, **không đóng phiên Gemini**. `countdownPoll()`
 cập nhật thời gian còn lại, bật cờ hoàn thành khi về 0; main phát
 `audioOutPlayCountdownEnd()`; sau khi chuông phát xong, `resumeAssistant()` mở
 micro lại ngay và trả màn hình về đồng hồ.
@@ -660,13 +660,13 @@ dừng phát trước khi nói lệnh `next_podcast`/`previous_podcast`; phiên 
 
 ### 11.1 Âm lượng
 
-Một mức 0–100 dùng chung cho câu trả lời Gemini, chuông/báo thức và radio.
+Một mức 0-100 dùng chung cho câu trả lời Gemini, chuông/báo thức và radio.
 `OUTPUT_MASTER_GAIN` (mặc định 1.778×, khoảng +5 dB) được nhân thêm vào cả
 đường Gemini và preamp radio/podcast. Nếu loa bị méo ở mức 100 %, giảm hệ số
 này hoặc `PODCAST_PREAMP`.
 
 - Gemini/chuông/báo thức: gain phần mềm; 80 % là mức gốc, 100 % thêm gain.
-- Radio: ánh xạ sang thang 0–21 của ESP32-audioI2S; từ 80 % trở lên là tối đa.
+- Radio: ánh xạ sang thang 0-21 của ESP32-audioI2S; từ 80 % trở lên là tối đa.
 - Preamp radio bù độ to khác nhau giữa các CDN; xem `RADIO_PREAMP_*`.
 - Podcast dùng `PODCAST_PREAMP` (mặc định 2.5×, khoảng +8 dB) vì nguồn
   podcast thường nhỏ hơn các luồng radio đã hiệu chỉnh.
@@ -829,7 +829,7 @@ Sau mỗi lần liên kết firmware, post-build script
 
 ## 16. Nhà phát triển
 
-- **copthuy** — tác giả, thiết kế phần cứng và firmware.
-- **[DeepSeek](https://www.deepseek.com/)** — hỗ trợ phát triển firmware và
+- **copthuy** - tác giả, thiết kế phần cứng và firmware.
+- **[DeepSeek](https://www.deepseek.com/)** - hỗ trợ phát triển firmware và
   tài liệu.
-- **[Claude](https://claude.ai/)** — hỗ trợ kiểm tra và phân tích.
+- **[Claude](https://claude.ai/)** - hỗ trợ kiểm tra và phân tích.
