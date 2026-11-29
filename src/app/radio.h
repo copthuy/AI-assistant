@@ -8,6 +8,7 @@ enum class RadioEvent : uint8_t {
     NONE,
     STARTED,
     FAILED,
+    FINISHED,
 };
 
 // Gemini tool: queue a station. The main loop starts it via radioProcess().
@@ -21,7 +22,8 @@ bool radioPlayUrl(const char* url, const char* label, float preamp, bool podcast
 bool radioBegin();
 
 // Called from the main loop. Queues a pending station and reports asynchronous
-// STARTED/FAILED events from the radio task.
+// STARTED/FAILED/FINISHED events from the radio task. FINISHED means a podcast
+// reached the end of its file; live radio failures still report FAILED.
 RadioEvent radioProcess();
 
 bool radioHasPending();

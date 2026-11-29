@@ -124,10 +124,19 @@ void screenShowList(const char* text, uint32_t holdMs) {
     gDisplay.ShowEventList(text, holdMs);
 }
 
+bool screenShowPodcastList(const char* const* items, size_t count,
+                           uint32_t holdMs) {
+    return gDisplay.ShowPodcastList(items, count, holdMs);
+}
+
 bool screenAppActive() {
     return gDisplay.IsAppScreenActive();
 }
 
 bool screenAppDismiss() {
     return gDisplay.DismissAppScreen();
+}
+
+bool screenPodcastListActive() {
+    return gDisplay.IsPodcastListActive();
 }

@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "config.h"
 #include "weather.h"
 
 namespace display {
@@ -39,6 +40,10 @@ public:
     bool ShowMonthCalendar(uint32_t hold_ms);
     bool ShowMonthCalendarFor(int year, int month, uint32_t hold_ms);
     bool ShowEventList(const char* text, uint32_t hold_ms);
+    // Numbered podcast results. The display task pages through them
+    // automatically; `items` is copied and may be released by the caller.
+    bool ShowPodcastList(const char* const* items, size_t count,
+                         uint32_t hold_ms);
     // link: 0 = countdown running, 1 = Gemini connecting, 2 = listening.
     void SetCountdown(int seconds, bool paused, int link = 0);
     void ClearCountdown();
@@ -48,6 +53,7 @@ public:
     void ShowPortalQr(bool openNetwork);
     bool DismissAppScreen();
     bool IsAppScreenActive();
+    bool IsPodcastListActive();
     bool SetEmotion(const char* emotion);
     void SetPowerSaveMode(bool on);
     bool Lock(int timeout_ms = 0);
@@ -61,6 +67,7 @@ private:
         Calendar,
         Lunar,
         Events,
+        PodcastList,
         Countdown,
         Portal,
     };
@@ -81,6 +88,8 @@ private:
     void DrawMonthCalendar();
     void DrawLunarCalendar();
     void DrawEventList();
+    void DrawPodcastList();
+    void LayoutPodcastList();
     void DrawCountdown();
     void DrawPortalQr();
     void DrawWrappedText(const char* text);
@@ -94,6 +103,19 @@ private:
     Mode mode_ = Mode::Clock;
     char text_[1024] = {};
     char event_text_[256] = {};
+    struct PodcastLine {
+        uint8_t item;
+        uint16_t offset;
+        uint16_t len;
+        uint16_t y;
+    };
+    char podcast_items_[PODCAST_MAX_RESULTS][PODCAST_LIST_ITEM_BYTES] = {};
+    PodcastLine podcast_lines_[PODCAST_LIST_MAX_LINES] = {};
+    uint8_t podcast_count_ = 0;
+    uint16_t podcast_line_count_ = 0;
+    uint16_t podcast_content_height_ = 0;
+    uint32_t podcast_scroll_ms_ = 0;
+    uint32_t podcast_scroll_q16_ = 0;
     char status_[40] = {};
     int countdownSeconds_ = 0;
     bool countdownPaused_ = false;

@@ -26,8 +26,8 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.24 MB trên phân vùng app 3 MB (41.3 %) |
-| RAM nội bộ | ~74 KB trên 320 KB (23.3 %) |
+| Flash | ~1.24 MB trên phân vùng app 3 MB (41.4 %) |
+| RAM nội bộ | ~79 KB trên 320 KB (24.8 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
 
@@ -55,7 +55,8 @@ Bản build tham chiếu hiện tại:
 - Đổi màu đèn LED: **“mở đèn đỏ”**, **“bật đèn xanh dương”**, **“đổi màu đèn sang tím”**.
 - Đèn tự tắt khi thiết bị chuyển sang màn hình RoboEyes nghỉ.
 - Radio Internet: VOV Giao Thông TP.HCM/Hà Nội, VOV1, VOV2, VOV3, VOH FM 99.9.
-- Podcast tiếng Việt: tìm và phát tập mới nhất theo chủ đề, có tập tiếp/trước.
+- Podcast tiếng Việt: tìm theo chủ đề, hiện danh sách tự cuộn, chọn bằng tên
+  hoặc số thứ tự; có tập tiếp/trước.
 - Lịch dương và lịch âm; xem lịch âm cho một ngày bất kỳ.
 - Portal cấu hình Wi-Fi ngay trên thiết bị: AP mở, mã QR trên màn hình và
   dropdown chọn mạng từ danh sách quét được.
@@ -207,7 +208,7 @@ sẽ được ưu tiên.
 
 | Thao tác | Chức năng |
 |---|---|
-| Nhấn ngắn | Tạm dừng / tiếp tục trợ lý; đóng màn hình lịch; tắt radio/podcast |
+| Nhấn ngắn | Tạm dừng / tiếp tục trợ lý; đóng màn hình lịch/danh sách podcast; tắt radio/podcast |
 | Giữ ~3 giây | Mở portal cấu hình (giữ nguyên thông tin đã lưu) |
 | Giữ ~3 giây trong portal | Thoát và khởi động lại nếu cấu hình đã đầy đủ |
 
@@ -344,10 +345,14 @@ người dùng ra lệnh “đi ngủ”/“tắt máy”.
 ### Podcast
 
 > “Mở podcast về công nghệ”, “mở podcast nói về tâm lý học”,
-> “tập tiếp theo”, “tập trước”.
+> “Cà phê công nghệ”, “số 3”, “tập tiếp theo”, “tập trước”.
 
-Podcast chỉ tìm nội dung tiếng Việt, bỏ qua tập dài hơn 90 phút. Kết quả được
-lưu tạm để dùng lệnh “tập tiếp theo”/“tập trước”. Vì Gemini bị ngắt khi phát
+Podcast chỉ tìm nội dung tiếng Việt và bỏ qua tập dài hơn 90 phút. Sau khi tìm,
+thiết bị hiện tối đa 10 kết quả trên màn hình. Tên tập được xuống dòng đầy đủ,
+không cắt bớt, và cả danh sách tự cuộn lên mượt rồi lặp lại để đọc. Nói tên tập
+hoặc số thứ tự (“số 3”) để phát; nhấn ngắn GP1 để đóng danh sách. Khi tập phát
+xong, thiết bị tự dừng và trở về màn hình đồng hồ. Kết quả được lưu tạm để dùng
+lệnh “tập tiếp theo”/“tập trước”. Vì Gemini bị ngắt khi phát
 podcast, hãy nhấn GP1 để dừng trước khi nói “tập tiếp theo”; danh sách kết quả
 vẫn được giữ.
 
@@ -401,6 +406,8 @@ của WebSocket, thiết bị nói một câu xác nhận ngắn rồi mới k�
   nhưng phiên Gemini vẫn ấm), vòng tròn mũi tên (đang kết nối), loa (đang nói).
 - Danh sách báo thức hoặc sự kiện mở bằng giọng nói sẽ hiện riêng trên màn
   hình và tự đóng sau 60 giây; nhấn ngắn GP1 để đóng ngay.
+- Danh sách podcast hiện tên tập đầy đủ, tự cuộn lên mượt và lặp lại; nói tên
+  hoặc số thứ tự để phát, nhấn ngắn GP1 để đóng.
 - Đếm ngược hiện tiêu đề và đồng hồ số `MM:SS` căn giữa, không có dòng hướng dẫn
   hay chữ “HỦY”. Khi tạm dừng, góc phải dưới hiện icon đang kết nối hoặc micro
   (đã sẵn sàng nghe lệnh hủy).

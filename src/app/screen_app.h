@@ -4,8 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// Voice-tool glue for the calendar and lunar screens. Kept separate from the
-// Gemini protocol code so the tool handlers stay small.
+// Voice-tool glue for the calendar, lunar, event, and podcast list screens.
+// Kept separate from the Gemini protocol code so the tool handlers stay small.
 
 bool screenShowMonthCalendarTool(int year, int month, char* result,
                                  size_t resultLen);
@@ -19,7 +19,12 @@ bool screenDismissTool(char* result, size_t resultLen);
 // Show an arbitrary preformatted list on the event-list screen.
 void screenShowList(const char* text, uint32_t holdMs);
 
+// Show numbered podcast results. The display pages through them automatically.
+bool screenShowPodcastList(const char* const* items, size_t count,
+                           uint32_t holdMs);
+
 bool screenAppActive();
 bool screenAppDismiss();
+bool screenPodcastListActive();
 
 #endif  // GEMINI_ESP32_SCREEN_APP_H

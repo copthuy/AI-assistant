@@ -19,4 +19,10 @@ bool textContainsAnyPhrase(const char* text, const char* const* phrases,
 // Used to match a spoken label/title against stored names without needing ids.
 bool textContainsIgnoreCase(const char* text, const char* needle);
 
+// Folds Vietnamese UTF-8 text to lowercase ASCII for tolerant matching:
+// diacritics are removed (ă/â/à -> a, đ -> d, ư -> u, ...), punctuation
+// becomes a space, repeated spaces are collapsed, and leading/trailing spaces
+// are dropped. `out` is always NUL-terminated when cap > 0.
+void textNormalize(const char* in, char* out, size_t cap);
+
 #endif  // GEMINI_ESP32_TEXT_MATCH_H

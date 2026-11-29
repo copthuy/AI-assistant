@@ -92,9 +92,9 @@
 #define VOLUME_DEFAULT_PERCENT 80
 #define VOLUME_MAX_PERCENT     100
 #define VOLUME_RADIO_MAX_LEVEL 21
-// Extra master gain on top of the 0-100 % curve, about +5 dB. It helps quiet
+// Extra master gain on top of the 0-100 % curve, about +4 dB. It helps quiet
 // sources but can clip loud material; lower it if the speaker distorts.
-#define OUTPUT_MASTER_GAIN     1.778f
+#define OUTPUT_MASTER_GAIN     1.585f
 
 // Radio preamps are calibrated from 120 s EBU R128 captures of the CDN feeds,
 // targeting roughly -16 LUFS at the output and keeping true peaks below
@@ -120,7 +120,16 @@
 // are ignored (audiobooks and multi-hour shows).
 #define PODCAST_MAX_DURATION_MS (90UL * 60UL * 1000UL)
 #define PODCAST_MAX_RESULTS     10
-#define PODCAST_RELEVANCE_WINDOW 5
+
+// Search results are shown on a wrapped list screen while Gemini asks which
+// episode to play. Titles wrap instead of being clipped and the whole list
+// scrolls upward smoothly, looping at the end.
+#define PODCAST_LIST_HOLD_MS          300000UL
+#define PODCAST_LIST_ITEM_BYTES       272
+#define PODCAST_LIST_MAX_LINES        160
+#define PODCAST_LIST_ITEM_GAP         6
+#define PODCAST_LIST_SCROLL_PX_PER_SEC 10
+#define PODCAST_LIST_FRAME_MS         40
 
 #define MIC_CHUNK_MS       100
 #define MIC_CHUNK_SAMPLES  (MIC_SAMPLE_RATE * MIC_CHUNK_MS / 1000)  // 1600
@@ -140,6 +149,11 @@
 // The RAM value is only used if PSRAM is unavailable.
 #define RADIO_INPUT_BUFFER_PSRAM  (512 * 1024)
 #define RADIO_INPUT_BUFFER_RAM    (24 * 1024)
+// Podcasts are direct MP3 downloads whose server can stall for longer than a
+// live HLS segment. They get a larger PSRAM input buffer when the heap has
+// room; radio keeps its calibrated live-stream size.
+#define PODCAST_INPUT_BUFFER_PSRAM (1024 * 1024)
+#define PODCAST_INPUT_BUFFER_RAM   (32 * 1024)
 #define TX_SLOT_BYTES             5120
 #define TX_SLOT_COUNT             4
 

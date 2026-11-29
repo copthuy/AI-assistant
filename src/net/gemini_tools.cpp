@@ -140,16 +140,24 @@ const char kDeclPlayRadio[] =
     "\"channel\":{\"type\":\"STRING\",\"enum\":[\"vov_giao_thong\",\"vov_giao_thong_hcm\",\"vov_giao_thong_hn\",\"vov1\",\"vov2\",\"vov3\",\"voh_fm999\"],\"description\":\"vov_giao_thong = VOV Giao Thông, default TP.HCM; vov_giao_thong_hcm = TP.HCM; vov_giao_thong_hn = Hà Nội; vov1 = VOV1; vov2 = VOV2; vov3 = VOV3; voh_fm999 = VOH FM 99.9\"}"
     "},\"required\":[\"channel\"]}}";
 
-const char kDeclPlayPodcast[] =
-    "{\"name\":\"play_podcast\","
-    "\"description\":\"Search and play a Vietnamese podcast episode about a topic. Use when the user asks to open or play a podcast about something. Prefer relevant results, then the newest episode, and skip episodes longer than 90 minutes.\","
+const char kDeclSearchPodcast[] =
+    "{\"name\":\"search_podcast\","
+    "\"description\":\"Search Vietnamese podcasts about a topic and show up to 10 results on the device screen. Use when the user asks to open, find, or play a podcast about something. This does not start playback: after it returns, ask which result the user wants to hear and do not read the whole list aloud. Episodes longer than 90 minutes are skipped.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
     "\"query\":{\"type\":\"STRING\",\"description\":\"Vietnamese topic to search for, e.g. 'công nghệ', 'tâm lý học', 'lịch sử Việt Nam'.\"}"
     "},\"required\":[\"query\"]}}";
 
+const char kDeclSelectPodcast[] =
+    "{\"name\":\"select_podcast\","
+    "\"description\":\"Play one podcast episode from the current search list. Use when the podcast list is on screen and the user says a result name, or a result number/order such as 'số 3' or 'cái thứ hai'. Pass the spoken name in name, or the 1-based result number in index. Do not use before search_podcast.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
+    "\"name\":{\"type\":\"STRING\",\"description\":\"Result name exactly as the user said it, for example 'Cà phê công nghệ' or 'VOV Khoa học Công nghệ'.\"},"
+    "\"index\":{\"type\":\"INTEGER\",\"description\":\"1-based result number from the list. Use when the user says 'số 3', 'cái thứ hai', or 'kết quả đầu tiên'.\"}"
+    "}}}";
+
 const char kDeclNextPodcast[] =
     "{\"name\":\"next_podcast\","
-    "\"description\":\"Play the next podcast episode from the current search results.\","
+    "\"description\":\"Play the next podcast episode from the current search results. Use after an episode has been selected, or to start from the top result when nothing has played yet.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
 
 const char kDeclPreviousPodcast[] =
@@ -350,8 +358,14 @@ bool handlePlayRadio(JsonVariantConst args, char* result, size_t resultLen) {
     return radioSetFromTool(args, result, resultLen);
 }
 
-bool handlePlayPodcast(JsonVariantConst args, char* result, size_t resultLen) {
-    return podcastPlayFromTool(args, result, resultLen);
+bool handleSearchPodcast(JsonVariantConst args, char* result,
+                         size_t resultLen) {
+    return podcastSearchFromTool(args, result, resultLen);
+}
+
+bool handleSelectPodcast(JsonVariantConst args, char* result,
+                         size_t resultLen) {
+    return podcastSelectFromTool(args, result, resultLen);
 }
 
 bool handleNextPodcast(JsonVariantConst, char* result, size_t resultLen) {
@@ -442,7 +456,8 @@ const ToolDef kTools[] = {
     {"list_events", kDeclListEvents, handleListEvents},
     {"cancel_event", kDeclCancelEvent, handleCancelEvent},
     {"play_radio", kDeclPlayRadio, handlePlayRadio},
-    {"play_podcast", kDeclPlayPodcast, handlePlayPodcast},
+    {"search_podcast", kDeclSearchPodcast, handleSearchPodcast},
+    {"select_podcast", kDeclSelectPodcast, handleSelectPodcast},
     {"next_podcast", kDeclNextPodcast, handleNextPodcast},
     {"previous_podcast", kDeclPreviousPodcast, handlePreviousPodcast},
     {"show_lunar_calendar", kDeclShowLunarCalendar,

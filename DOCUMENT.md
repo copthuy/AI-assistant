@@ -31,8 +31,8 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.24 MB trên phân vùng app 3 MB (41.3 %) |
-| RAM nội bộ | ~74 KB trên 320 KB (23.3 %) |
+| Flash | ~1.24 MB trên phân vùng app 3 MB (41.4 %) |
+| RAM nội bộ | ~79 KB trên 320 KB (24.8 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
 
@@ -352,7 +352,8 @@ Tên không tồn tại trả về `"Unknown function."`.
 | `list_events` | `count_only` | Đếm hoặc đọc danh sách sự kiện, mở màn hình |
 | `cancel_event` | `title`, `all` | Hủy một/toàn bộ sự kiện theo tên (không dùng ID) |
 | `play_radio` | `channel` | Mở đài VOV/VOH |
-| `play_podcast` | `query` | Tìm và phát một tập podcast tiếng Việt |
+| `search_podcast` | `query` | Tìm và hiện danh sách podcast tiếng Việt (không tự phát) |
+| `select_podcast` | `name` hoặc `index` | Phát một kết quả theo tên hoặc số thứ tự (1-based) |
 | `next_podcast` | - | Tập kế tiếp trong cache |
 | `previous_podcast` | - | Tập trước trong cache |
 | `show_lunar_calendar` | `day`, `month`, `year`, `day_offset` | Hiển thị/đọc ngày dương theo lịch âm |
@@ -413,7 +414,7 @@ Không cần sửa mã WebSocket hay giao thức.
 | `clock_settings.*` | Kiểu giờ 12/24, lưu NVS, tool đổi/đọc |
 | `gemini_settings.*` | Phiên bản Gemini 3.1/3.8, lưu NVS, tool đổi/đọc |
 | `radio.*` | Trình phát HLS VOV/VOH, sở hữu I2S1, task radio |
-| `podcast.*` | Tìm kiếm iTunes/Podcast Index và cache tập |
+| `podcast.*` | Tìm kiếm iTunes/Podcast Index, hiện danh sách và chọn tập theo tên/số |
 | `volume.*` | Âm lượng 0-100 dùng chung, NVS, ánh xạ gain |
 | `sleep_manager.*` | Hẹn giờ deep sleep một lần và lệnh ngủ ngay |
 | `lunar_calendar.*` | Chuyển dương/âm, Can Chi, tiết khí |
@@ -546,11 +547,15 @@ thuộc Arduino.
 | `fonts/` | Font LVGL được tạo tự động |
 
 Các chế độ hiển thị: `Clock`, `Eyes`, `Text`, `Calendar`, `Lunar`, `Events`,
-`Countdown`, `Portal`.
+`PodcastList`, `Countdown`, `Portal`.
 Panel được khởi tạo với `0xD5 = 0xF0` (oscillator cao nhất) để giảm nháy khi
 hiển thị nhiều điểm trắng, và màn hình `Portal` chỉ vẽ một lần cho mỗi lần mở.
 Màn hình lịch/danh sách nhắc nhở mở bằng giọng nói tự đóng sau
-`APP_SCREEN_HOLD_MS` (60 s).
+`APP_SCREEN_HOLD_MS` (60 s). Danh sách podcast giữ lâu hơn
+(`PODCAST_LIST_HOLD_MS`, 300 s), xuống dòng tên tập đầy đủ và tự cuộn lên mượt
+(`PODCAST_LIST_SCROLL_PX_PER_SEC`, 10 px/s) rồi lặp lại. Trong lúc danh sách
+đang hiện, bộ đếm tự tạm dừng sau 2 phút được làm mới để người dùng có thời gian
+đọc và chọn.
 
 Bố cục icon trên màn hình đồng hồ:
 
@@ -659,7 +664,9 @@ Năm kênh VOV có URL dự phòng `str.vov.gov.vn`. VOH FM 99.9 không có dự
 URL CDN có chữ ký. ESP32-audioI2S 2.0.6 được ghim và patch bởi
 `tools/patch_audio_i2s.py` để giữ codec đã phát hiện qua các segment HLS, hỗ trợ
 MP3-in-MPEG-TS và nâng bảng âm lượng nội bộ. Radio dùng buffer đầu vào PSRAM
-512 KB.
+512 KB; podcast dùng buffer riêng lớn hơn (`PODCAST_INPUT_BUFFER_PSRAM`, mục
+tiêu 1 MB) và tự hạ xuống theo khối PSRAM liền mạch còn trống để tránh rơi về
+buffer RAM 32 KB.
 
 ### 10.2 Podcast
 
@@ -669,15 +676,26 @@ MP3-in-MPEG-TS và nâng bảng âm lượng nội bộ. Radio dùng buffer đ�
 2. Podcast Index dự phòng nếu đặt `PODCAST_INDEX_KEY/SECRET`
 3. Đọc lỗi bằng giọng nói nếu không tìm thấy
 
-Quy tắc chọn:
+Quy tắc tìm và chọn:
 
-- thêm “tiếng Việt” vào truy vấn
+- tìm bằng đúng chủ đề người dùng nói, không thêm “tiếng Việt” vào truy vấn
+  (country=VN đã giới hạn kho Việt Nam; thêm cụm này từng khớp nhầm tên
+  chương trình)
 - loại tập dài hơn 90 phút
-- giữ thứ tự liên quan của iTunes
-- bắt đầu từ tập mới nhất trong năm kết quả liên quan đầu
+- giữ nguyên thứ tự liên quan của iTunes; kết quả đầu tiên là kết quả liên
+  quan nhất
+- hiện tối đa 10 kết quả trên màn hình `PodcastList`; tên tập xuống dòng đầy
+  đủ, không cắt, và cả danh sách tự cuộn lên mượt rồi lặp lại
+- người dùng nói tên hoặc số thứ tự; `select_podcast` so khớp tên không phân
+  biệt hoa thường/dấu tiếng Việt với tên chương trình và tên tập
 - cache tối đa 10 kết quả cho `next_podcast`/`previous_podcast`
 
-Phát lại dùng đường radio. Vì micro tắt khi podcast đang phát, phải nhấn GP1 để
+Phát lại dùng đường radio. Khi file podcast kết thúc (EOF), task radio phát sự
+kiện `FINISHED` thay vì `FAILED`: thiết bị dừng sạch, xóa icon podcast, hiện
+“Đã hết podcast” trong 2 giây rồi trở về đồng hồ. Radio trực tiếp dừng ngoài ý
+muốn vẫn báo `FAILED`.
+
+Vì micro tắt khi podcast đang phát, phải nhấn GP1 để
 dừng phát trước khi nói lệnh `next_podcast`/`previous_podcast`; phiên Gemini vẫn
 ấm nên micro mở lại ngay (xem mục “Podcast” trong README). Cache vẫn được giữ.
 
@@ -688,7 +706,7 @@ dừng phát trước khi nói lệnh `next_podcast`/`previous_podcast`; phiên 
 ### 11.1 Âm lượng
 
 Một mức 0-100 dùng chung cho câu trả lời Gemini, chuông/báo thức và radio.
-`OUTPUT_MASTER_GAIN` (mặc định 1.778×, khoảng +5 dB) được nhân thêm vào cả
+`OUTPUT_MASTER_GAIN` (mặc định 1.585×, khoảng +4 dB) được nhân thêm vào cả
 đường Gemini và preamp radio/podcast. Nếu loa bị méo ở mức 100 %, giảm hệ số
 này hoặc `PODCAST_PREAMP`.
 
@@ -889,6 +907,9 @@ Sau mỗi lần liên kết firmware, post-build script
 - **Radio không phát:** cần Wi-Fi; một số nhà mạng/VPN chặn HLS; thử mạng
   khác. CDN VOV có thể tạm lỗi, firmware tự thử URL dự phòng. VOH FM 99.9 dùng
   JWT hết hạn 2030-12-31.
+- **Podcast bị giật/khựng:** podcast dùng buffer đầu vào PSRAM riêng, mục tiêu
+  1 MB và tự hạ theo khối liền mạch còn trống. Nếu vẫn khựng, kiểm tra Wi-Fi,
+  giảm `PODCAST_INPUT_BUFFER_PSRAM` hoặc bật `NET_DEBUG` để xem log buffer.
 - **Không thấy thời tiết:** weather task chờ khoảng 10 giây sau khởi động.
   Kiểm tra Wi-Fi và thử gọi trực tiếp:
 

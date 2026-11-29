@@ -86,11 +86,11 @@ void RoboEyesDisplay::SetMode(Mode mode) {
         text_dirty_ = false;
     }
     if (mode != Mode::Calendar && mode != Mode::Lunar &&
-        mode != Mode::Events) {
+        mode != Mode::Events && mode != Mode::PodcastList) {
         app_until_ms_ = 0;
     }
     if (mode == Mode::Clock || mode == Mode::Calendar || mode == Mode::Lunar ||
-        mode == Mode::Events) {
+        mode == Mode::Events || mode == Mode::PodcastList) {
         last_clock_ms_ = 0;
     }
 }
@@ -213,6 +213,31 @@ bool RoboEyesDisplay::ShowEventList(const char* text, uint32_t hold_ms) {
     return true;
 }
 
+bool RoboEyesDisplay::ShowPodcastList(const char* const* items, size_t count,
+                                      uint32_t hold_ms) {
+    if (items == nullptr || count == 0 || !Lock(1000)) {
+        return false;
+    }
+    if (count > PODCAST_MAX_RESULTS) {
+        count = PODCAST_MAX_RESULTS;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        const char* text = items[i] != nullptr ? items[i] : "";
+        strncpy(podcast_items_[i], text, sizeof(podcast_items_[i]) - 1);
+        podcast_items_[i][sizeof(podcast_items_[i]) - 1] = '\0';
+    }
+    podcast_count_ = (uint8_t)count;
+    podcast_scroll_ms_ = millis();
+    podcast_scroll_q16_ = 0;
+    LayoutPodcastList();
+    mode_ = Mode::PodcastList;
+    app_until_ms_ = millis() + hold_ms;
+    last_clock_ms_ = 0;
+    text_dirty_ = false;
+    Unlock();
+    return true;
+}
+
 void RoboEyesDisplay::SetCountdown(int seconds, bool paused, int link) {
     if (!Lock(1000)) {
         return;
@@ -294,7 +319,7 @@ bool RoboEyesDisplay::DismissAppScreen() {
         return false;
     }
     const bool active = (mode_ == Mode::Calendar || mode_ == Mode::Lunar ||
-                         mode_ == Mode::Events);
+                         mode_ == Mode::Events || mode_ == Mode::PodcastList);
     if (active) {
         mode_ = Mode::Clock;
         app_until_ms_ = 0;
@@ -309,7 +334,17 @@ bool RoboEyesDisplay::IsAppScreenActive() {
         return false;
     }
     const bool active = (mode_ == Mode::Calendar || mode_ == Mode::Lunar ||
-                         mode_ == Mode::Events || mode_ == Mode::Countdown);
+                         mode_ == Mode::Events || mode_ == Mode::PodcastList ||
+                         mode_ == Mode::Countdown);
+    Unlock();
+    return active;
+}
+
+bool RoboEyesDisplay::IsPodcastListActive() {
+    if (!Lock(50)) {
+        return false;
+    }
+    const bool active = mode_ == Mode::PodcastList;
     Unlock();
     return active;
 }
@@ -353,6 +388,8 @@ void RoboEyesDisplay::SetPowerSaveMode(bool on) {
             DrawTextScreen();
         } else if (mode_ == Mode::Events) {
             DrawEventList();
+        } else if (mode_ == Mode::PodcastList) {
+            DrawPodcastList();
         } else if (mode_ == Mode::Countdown) {
             DrawCountdown();
         } else if (mode_ == Mode::Portal) {
@@ -448,6 +485,134 @@ void RoboEyesDisplay::DrawTextScreen() {
 
 void RoboEyesDisplay::DrawEventList() {
     DrawWrappedText(event_text_);
+}
+
+void RoboEyesDisplay::LayoutPodcastList() {
+    podcast_line_count_ = 0;
+    podcast_content_height_ = 0;
+
+    const int lineHeight = UI_FONT.line_height;
+    uint16_t y = 0;
+    for (uint8_t item = 0; item < podcast_count_; ++item) {
+        const char* text = podcast_items_[item];
+        const size_t len = strlen(text);
+        size_t pos = 0;
+        size_t lineStart = 0;
+        size_t lineEnd = 0;
+        int x = 0;
+
+        auto addLine = [&](size_t start, size_t end) {
+            if (end <= start || podcast_line_count_ >= PODCAST_LIST_MAX_LINES) {
+                return;
+            }
+            PodcastLine& line = podcast_lines_[podcast_line_count_++];
+            line.item = item;
+            line.offset = (uint16_t)start;
+            line.len = (uint16_t)(end - start);
+            line.y = y;
+        };
+
+        while (pos < len) {
+            while (pos < len && text[pos] == ' ') {
+                ++pos;
+            }
+            if (pos >= len) {
+                break;
+            }
+
+            const size_t wordStart = pos;
+            const char* wordPtr = text + pos;
+            int wordWidth = 0;
+            while (*wordPtr != '\0' && *wordPtr != ' ') {
+                wordWidth += GlyphAdvance(DecodeUtf8(wordPtr));
+            }
+            const size_t wordEnd = (size_t)(wordPtr - text);
+            if (wordEnd == wordStart) {
+                break;
+            }
+
+            if (x > 0 && x + wordWidth > kWidth) {
+                addLine(lineStart, lineEnd);
+                y += lineHeight;
+                x = 0;
+                lineStart = wordStart;
+                lineEnd = wordStart;
+            }
+            if (x == 0) {
+                lineStart = wordStart;
+            }
+
+            if (x == 0 && wordWidth > kWidth) {
+                // Split a single long word at the panel edge instead of
+                // clipping it.
+                const char* p = text + wordStart;
+                size_t charStart = wordStart;
+                int cx = 0;
+                while ((size_t)(p - text) < wordEnd) {
+                    const char* before = p;
+                    const int advance = GlyphAdvance(DecodeUtf8(p));
+                    if (cx > 0 && cx + advance > kWidth) {
+                        addLine(charStart, (size_t)(before - text));
+                        y += lineHeight;
+                        cx = 0;
+                        charStart = (size_t)(before - text);
+                    }
+                    cx += advance;
+                }
+                x = cx;
+                lineStart = charStart;
+                lineEnd = wordEnd;
+            } else {
+                x += wordWidth;
+                lineEnd = wordEnd;
+            }
+
+            pos = wordEnd;
+            if (pos < len && text[pos] == ' ') {
+                const int space = GlyphAdvance(' ');
+                if (x + space <= kWidth) {
+                    x += space;
+                }
+                while (pos < len && text[pos] == ' ') {
+                    ++pos;
+                }
+            }
+        }
+
+        addLine(lineStart, lineEnd);
+        y += lineHeight;
+        y += PODCAST_LIST_ITEM_GAP;
+    }
+    podcast_content_height_ = y;
+}
+
+void RoboEyesDisplay::DrawPodcastList() {
+    impl_->canvas.clearDisplay();
+
+    const int lineHeight = UI_FONT.line_height;
+    const int offset = (int)(podcast_scroll_q16_ >> 16);
+    const bool scroll = podcast_content_height_ > kHeight;
+
+    for (uint16_t i = 0; i < podcast_line_count_; ++i) {
+        const PodcastLine& line = podcast_lines_[i];
+        for (int pass = 0; pass < (scroll ? 2 : 1); ++pass) {
+            const int y = (int)line.y - offset +
+                          (pass != 0 ? (int)podcast_content_height_ : 0);
+            if (y <= -lineHeight || y >= kHeight) {
+                continue;
+            }
+            char text[256];
+            size_t copyLen = line.len;
+            if (copyLen >= sizeof(text)) {
+                copyLen = sizeof(text) - 1;
+            }
+            memcpy(text, podcast_items_[line.item] + line.offset, copyLen);
+            text[copyLen] = '\0';
+            DrawTextAt(impl_->canvas, text, 0, y);
+        }
+    }
+
+    impl_->canvas.display();
 }
 
 void RoboEyesDisplay::DrawCountdown() {
@@ -643,7 +808,7 @@ void RoboEyesDisplay::TaskLoop() {
                 last_clock_ms_ = 0;
             }
             if ((mode_ == Mode::Calendar || mode_ == Mode::Lunar ||
-                 mode_ == Mode::Events) &&
+                 mode_ == Mode::Events || mode_ == Mode::PodcastList) &&
                 app_until_ms_ != 0 &&
                 (int32_t)(millis() - app_until_ms_) >= 0) {
                 mode_ = Mode::Clock;
@@ -677,6 +842,32 @@ void RoboEyesDisplay::TaskLoop() {
                         last_clock_ms_ = millis();
                     }
                     break;
+                case Mode::PodcastList: {
+                    const uint32_t now = millis();
+                    if (last_clock_ms_ == 0) {
+                        DrawPodcastList();
+                        last_clock_ms_ = now;
+                        podcast_scroll_ms_ = now;
+                        break;
+                    }
+                    if (podcast_content_height_ <= kHeight ||
+                        (int32_t)(now - last_clock_ms_) <
+                            (int32_t)PODCAST_LIST_FRAME_MS) {
+                        break;
+                    }
+                    const uint32_t dt = now - podcast_scroll_ms_;
+                    const uint64_t add =
+                        (uint64_t)PODCAST_LIST_SCROLL_PX_PER_SEC * dt * 65536ULL /
+                        1000ULL;
+                    const uint32_t q = podcast_scroll_q16_ + (uint32_t)add;
+                    const uint32_t offsetPx =
+                        (q >> 16) % podcast_content_height_;
+                    podcast_scroll_q16_ = (offsetPx << 16) | (q & 0xFFFF);
+                    podcast_scroll_ms_ = now;
+                    DrawPodcastList();
+                    last_clock_ms_ = now;
+                    break;
+                }
                 case Mode::Countdown:
                     if (last_clock_ms_ == 0 ||
                         millis() - last_clock_ms_ >= 1000) {

@@ -606,6 +606,13 @@ void loop() {
         gDisplay.SetPodcast(false);
         gDisplay.ShowText("Không mở được nội dung", 3000);
         gUiHoldUntil = millis() + 3000;
+    } else if (radioEvent == RadioEvent::FINISHED) {
+        // Podcast reached EOF: stop cleanly, clear the podcast icon and return
+        // to the clock instead of showing the generic playback error.
+        gDisplay.SetRadio(false);
+        gDisplay.SetPodcast(false);
+        gDisplay.ShowText("Đã hết podcast", 2000);
+        gUiHoldUntil = millis() + 2000;
     }
 
 
@@ -664,6 +671,13 @@ void loop() {
         triggerEventReminderIfDue();
         gDisplay.SetAlarmActive(alarmIsSet());
     gDisplay.SetEventActive(eventReminderIsSet());
+    }
+
+    // While the podcast list is scrolling, the user may be reading silently.
+    // Keep the session alive so the list is not replaced by the clock before
+    // they choose an episode.
+    if (screenPodcastListActive()) {
+        gLastConversationMs.store(millis());
     }
 
     // Auto-pause: no conversation for two minutes means the user left. Stop

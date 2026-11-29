@@ -2,6 +2,8 @@
 
 #include <Audio.h>
 
+#include <esp_heap_caps.h>
+
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -213,7 +215,7 @@ int parseChannel(const char* text) {
 }
 
 // Runs on radioTask only.
-void radioTeardown(bool failed) {
+void radioTeardown(bool failed, bool finished = false) {
     if (sAudio) {
         sAudio->stopSong();
         sAudio.reset();
@@ -232,7 +234,11 @@ void radioTeardown(bool failed) {
     sStopRequested.store(false);
     sStartRequested.store(false);
     sCurrentPodcast.store(false);
-    sEvent.store((uint8_t)(failed ? RadioEvent::FAILED : RadioEvent::NONE));
+    if (finished) {
+        sEvent.store((uint8_t)RadioEvent::FINISHED);
+    } else {
+        sEvent.store((uint8_t)(failed ? RadioEvent::FAILED : RadioEvent::NONE));
+    }
     sState.store(STATE_IDLE);
 }
 
@@ -255,9 +261,23 @@ bool radioStartInTask() {
     bool ok = (sAudio != nullptr);
     if (ok) {
         // Must run before connecttohost(), because the library allocates the
-        // buffer on the first connection. Larger PSRAM buffer = more headroom
-        // for HLS segment changes.
-        sAudio->setBufsize(RADIO_INPUT_BUFFER_RAM, RADIO_INPUT_BUFFER_PSRAM);
+        // buffer on the first connection. Podcasts get a larger buffer than
+        // live radio. Cap the request to the largest contiguous PSRAM block
+        // and keep a reserve for TLS/decoder allocations; if PSRAM is too
+        // fragmented the library falls back to its RAM buffer.
+        size_t psramBuf =
+            sStartPodcast ? PODCAST_INPUT_BUFFER_PSRAM : RADIO_INPUT_BUFFER_PSRAM;
+        const int ramBuf =
+            sStartPodcast ? PODCAST_INPUT_BUFFER_RAM : RADIO_INPUT_BUFFER_RAM;
+        constexpr size_t kPsramReserve = 96 * 1024;
+        const size_t largest =
+            heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+        if (largest < psramBuf + kPsramReserve) {
+            psramBuf = largest > kPsramReserve + 256 * 1024
+                           ? largest - kPsramReserve
+                           : 0;
+        }
+        sAudio->setBufsize(ramBuf, (int)psramBuf);
         ok = sAudio->setPinout(I2S_SPK_BCLK_PIN, I2S_SPK_LRC_PIN,
                                I2S_SPK_DIN_PIN);
     }
@@ -334,7 +354,10 @@ void radioTask(void*) {
 
         sAudio->loop();
         if (!sStopRequested.load() && !sAudio->isRunning()) {
-            radioTeardown(true);
+            // A podcast reaching EOF is a normal finish; a live stream that
+            // stops is still reported as a failure.
+            const bool podcast = sCurrentPodcast.load();
+            radioTeardown(!podcast, podcast);
             continue;
         }
         vTaskDelay(pdMS_TO_TICKS(2));

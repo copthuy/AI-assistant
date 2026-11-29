@@ -10,7 +10,9 @@
 
 #include "config.h"
 #include "radio.h"
+#include "screen_app.h"
 #include "secrets.h"
+#include "text_match.h"
 
 #ifndef PODCAST_INDEX_KEY
 #define PODCAST_INDEX_KEY ""
@@ -23,7 +25,7 @@ namespace {
 
 struct Candidate {
     char url[512];
-    char title[160];
+    char title[256];
     char show[96];
     char date[32];       // ISO-8601 UTC; lexicographic order == chronological
     uint32_t durationMs;
@@ -32,6 +34,7 @@ struct Candidate {
 Candidate sCandidates[PODCAST_MAX_RESULTS];
 size_t sCount = 0;
 size_t sIndex = 0;
+bool sHasSelection = false;
 
 void copyField(char* dst, size_t cap, const char* src) {
     if (cap == 0) {
@@ -102,11 +105,9 @@ bool searchItunes(const String& query) {
     WiFiClientSecure client;
     client.setInsecure();
 
-    const String term = query + " tiếng Việt";
     const String path =
-        "/search?media=podcast&entity=podcastEpisode&country=VN&limit=5"
-        "&term=" +
-        urlEncode(term);
+        "/search?media=podcast&entity=podcastEpisode&country=VN&limit=" +
+        String((unsigned)PODCAST_MAX_RESULTS) + "&term=" + urlEncode(query);
 
     HTTPClient http;
     http.setTimeout(15000);
@@ -261,22 +262,6 @@ bool searchPodcastIndex(const String& query) {
     return sCount > 0;
 }
 
-size_t selectInitialIndex() {
-    if (sCount == 0) {
-        return 0;
-    }
-    size_t window = sCount < PODCAST_RELEVANCE_WINDOW
-                        ? sCount
-                        : PODCAST_RELEVANCE_WINDOW;
-    size_t best = 0;
-    for (size_t i = 1; i < window; ++i) {
-        if (strcmp(sCandidates[i].date, sCandidates[best].date) > 0) {
-            best = i;
-        }
-    }
-    return best;
-}
-
 bool playIndex(size_t index, char* result, size_t resultLen) {
     if (index >= sCount) {
         snprintf(result, resultLen, "Không có tập podcast phù hợp.");
@@ -288,38 +273,270 @@ bool playIndex(size_t index, char* result, size_t resultLen) {
         return false;
     }
     sIndex = index;
+    sHasSelection = true;
     snprintf(result, resultLen, "Đang mở podcast: %s - %s", c.show, c.title);
     return true;
 }
 
+bool isStopWord(const char* word, size_t len) {
+    static const char* const kStopWords[] = {
+        "mo",   "moi",  "nghe", "podcast", "ve",   "cai",  "chiec",
+        "tap",  "so",   "thu",  "cho",     "toi",  "minh", "ban",
+        "giup", "lay",  "bat",  "mot",     "cua",  "va",   "la",
+    };
+    for (const char* stop : kStopWords) {
+        if (strlen(stop) == len && strncmp(stop, word, len) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool containsToken(const char* hay, const char* token, size_t len) {
+    for (const char* p = strstr(hay, token); p != nullptr;
+         p = strstr(p + 1, token)) {
+        const bool leftOk = p == hay || p[-1] == ' ';
+        const bool rightOk = p[len] == '\0' || p[len] == ' ';
+        if (leftOk && rightOk) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int nameScore(const char* query, const char* hay) {
+    if (query == nullptr || query[0] == '\0' || hay == nullptr ||
+        hay[0] == '\0') {
+        return 0;
+    }
+
+    const size_t queryLen = strlen(query);
+    const size_t hayLen = strlen(hay);
+    if (strcmp(query, hay) == 0) {
+        return 400;
+    }
+    if (strstr(hay, query) != nullptr) {
+        return 200 + (int)queryLen;
+    }
+    // The user may include a command prefix ("mở cà phê công nghệ") that the
+    // model did not strip.
+    if (hayLen >= 4 && strstr(query, hay) != nullptr) {
+        return 180 + (int)hayLen;
+    }
+
+    int total = 0;
+    int matched = 0;
+    for (const char* p = query; *p != '\0';) {
+        while (*p == ' ') {
+            ++p;
+        }
+        const char* start = p;
+        while (*p != '\0' && *p != ' ') {
+            ++p;
+        }
+        const size_t len = (size_t)(p - start);
+        if (len == 0 || isStopWord(start, len)) {
+            continue;
+        }
+        ++total;
+        if (containsToken(hay, start, len)) {
+            ++matched;
+        }
+    }
+    if (total == 0 || matched == 0) {
+        return 0;
+    }
+    return (matched * 100) / total + matched * 10;
+}
+
+int parseOrdinalName(const char* spokenName) {
+    char norm[64];
+    textNormalize(spokenName, norm, sizeof(norm));
+
+    const char* p = norm;
+    bool hadPrefix = false;
+    auto strip = [&p](const char* prefix) {
+        const size_t len = strlen(prefix);
+        if (strncmp(p, prefix, len) == 0) {
+            p += len;
+            while (*p == ' ') {
+                ++p;
+            }
+            return true;
+        }
+        return false;
+    };
+
+    if (strip("ket qua ")) {
+        hadPrefix = true;
+    }
+    if (strip("so thu ")) {
+        hadPrefix = true;
+    } else if (strip("so ")) {
+        hadPrefix = true;
+    }
+    if (strip("cai ")) {
+        hadPrefix = true;
+    }
+    if (strip("thu ")) {
+        hadPrefix = true;
+    }
+    if (*p == '\0') {
+        return 0;
+    }
+
+    if (*p >= '0' && *p <= '9') {
+        int value = 0;
+        for (; *p >= '0' && *p <= '9'; ++p) {
+            value = value * 10 + (*p - '0');
+        }
+        return *p == '\0' ? value : 0;
+    }
+
+    if (!hadPrefix) {
+        return 0;
+    }
+    if (strcmp(p, "dau tien") == 0) {
+        return 1;
+    }
+    static const char* const kNumbers[] = {
+        "",     "mot", "hai", "ba",  "bon", "nam",
+        "sau",  "bay", "tam", "chin", "muoi",
+    };
+    for (int i = 1; i <= 10; ++i) {
+        if (strcmp(p, kNumbers[i]) == 0) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+size_t findCandidateByName(const char* spokenName) {
+    char query[192];
+    textNormalize(spokenName, query, sizeof(query));
+    if (query[0] == '\0') {
+        return sCount;
+    }
+
+    size_t bestIndex = sCount;
+    int bestScore = 0;
+    for (size_t i = 0; i < sCount; ++i) {
+        char show[96];
+        char title[256];
+        char combined[352];
+        textNormalize(sCandidates[i].show, show, sizeof(show));
+        textNormalize(sCandidates[i].title, title, sizeof(title));
+        snprintf(combined, sizeof(combined), "%s %s", show, title);
+
+        int score = nameScore(query, show);
+        const int titleScore = nameScore(query, title);
+        if (titleScore > score) {
+            score = titleScore;
+        }
+        const int combinedScore = nameScore(query, combined);
+        if (combinedScore > score) {
+            score = combinedScore;
+        }
+        // Strictly greater keeps the earlier, more relevant result on a tie.
+        if (score > bestScore) {
+            bestScore = score;
+            bestIndex = i;
+        }
+    }
+    return bestScore >= 50 ? bestIndex : sCount;
+}
+
+void showListOnScreen() {
+    char lines[PODCAST_MAX_RESULTS][PODCAST_LIST_ITEM_BYTES];
+    const char* linePtrs[PODCAST_MAX_RESULTS];
+    for (size_t i = 0; i < sCount; ++i) {
+        const Candidate& c = sCandidates[i];
+        const char* title = c.title[0] != '\0' ? c.title : c.show;
+        snprintf(lines[i], sizeof(lines[i]), "%u. %s", (unsigned)(i + 1),
+                 title);
+        linePtrs[i] = lines[i];
+    }
+    screenShowPodcastList(linePtrs, sCount, PODCAST_LIST_HOLD_MS);
+}
+
 }  // namespace
 
-bool podcastPlayFromTool(JsonVariantConst args, char* result, size_t resultLen) {
-    const char* query = args["query"] | "";
-    if (query[0] == '\0') {
+bool podcastSearchFromTool(JsonVariantConst args, char* result,
+                           size_t resultLen) {
+    String query = args["query"] | "";
+    query.trim();
+    if (query.length() == 0) {
         snprintf(result, resultLen,
                  "Thiếu chủ đề podcast. Ví dụ: mở podcast về công nghệ.");
         return false;
     }
 
     sCount = 0;
+    sHasSelection = false;
     if (!searchItunes(query)) {
         searchPodcastIndex(query);
     }
     if (sCount == 0) {
+        // Do not leave a stale list from an earlier search on screen.
+        screenAppDismiss();
         snprintf(result, resultLen,
                  "Không tìm thấy podcast tiếng Việt phù hợp hoặc tập quá dài.");
         return false;
     }
 
-    const size_t index = selectInitialIndex();
-    return playIndex(index, result, resultLen);
+    showListOnScreen();
+    snprintf(result, resultLen,
+             "Đã tìm thấy %u kết quả và hiển thị trên màn hình. Hãy hỏi người "
+             "dùng muốn nghe kết quả nào; khi họ nói tên hoặc số thứ tự, gọi "
+             "select_podcast.",
+             (unsigned)sCount);
+    return true;
+}
+
+bool podcastSelectFromTool(JsonVariantConst args, char* result,
+                           size_t resultLen) {
+    if (sCount == 0) {
+        snprintf(result, resultLen,
+                 "Chưa có danh sách podcast. Hãy tìm chủ đề trước.");
+        return false;
+    }
+
+    const int index = args["index"] | 0;
+    if (index >= 1 && (size_t)index <= sCount) {
+        return playIndex((size_t)index - 1, result, resultLen);
+    }
+
+    const char* name = args["name"] | "";
+    if (name[0] == '\0') {
+        snprintf(result, resultLen,
+                 "Hãy cho biết tên hoặc số thứ tự của kết quả muốn nghe.");
+        return false;
+    }
+
+    const int ordinal = parseOrdinalName(name);
+    if (ordinal >= 1 && (size_t)ordinal <= sCount) {
+        return playIndex((size_t)ordinal - 1, result, resultLen);
+    }
+
+    const size_t found = findCandidateByName(name);
+    if (found >= sCount) {
+        snprintf(result, resultLen,
+                 "Không tìm thấy kết quả khớp với '%s'. Hãy nói lại tên hoặc "
+                 "số thứ tự.",
+                 name);
+        return false;
+    }
+    return playIndex(found, result, resultLen);
 }
 
 bool podcastNextFromTool(char* result, size_t resultLen) {
     if (sCount == 0) {
         snprintf(result, resultLen, "Chưa có danh sách podcast.");
         return false;
+    }
+    if (!sHasSelection) {
+        // Nothing has played from this search yet: start at the top result.
+        return playIndex(0, result, resultLen);
     }
     if (sIndex + 1 >= sCount) {
         snprintf(result, resultLen, "Đã hết danh sách podcast.");
@@ -333,8 +550,8 @@ bool podcastPreviousFromTool(char* result, size_t resultLen) {
         snprintf(result, resultLen, "Chưa có danh sách podcast.");
         return false;
     }
-    if (sIndex == 0) {
-        snprintf(result, resultLen, "Đây là tập podcast đầu tiên.");
+    if (!sHasSelection || sIndex == 0) {
+        snprintf(result, resultLen, "Đây là kết quả podcast đầu tiên.");
         return false;
     }
     return playIndex(sIndex - 1, result, resultLen);

@@ -57,11 +57,14 @@
     "vov1 cho VOV1, vov2 cho VOV2, vov3 cho VOV3, " \
     "voh_fm999 cho VOH FM 99.9. Đài sẽ phát cho đến khi " \
     "người dùng chạm GP1. " \
-    "Khi người dùng muốn nghe podcast về một chủ đề, gọi play_podcast với " \
-    "query là chủ đề tiếng Việt. Thiết bị chỉ tìm podcast tiếng Việt, chọn " \
-    "kết quả liên quan trước rồi mới đến tập mới nhất, và bỏ qua tập dài hơn " \
-    "90 phút. Khi người dùng nói 'tập tiếp theo' hoặc 'tập trước', gọi " \
-    "next_podcast hoặc previous_podcast. " \
+    "Khi người dùng muốn nghe podcast về một chủ đề, gọi search_podcast với " \
+    "query là chủ đề tiếng Việt. Đây là bước tìm và hiện danh sách trên màn " \
+    "hình, không tự phát. Sau đó hỏi ngắn gọn người dùng muốn nghe kết quả " \
+    "nào; không đọc toàn bộ danh sách. Khi họ nói tên hoặc số thứ tự, gọi " \
+    "select_podcast với name hoặc index, trong đó index 1 là kết quả đầu. " \
+    "Thiết bị chỉ tìm podcast tiếng Việt và bỏ qua tập dài hơn 90 phút. Khi " \
+    "người dùng nói 'tập tiếp theo' hoặc 'tập trước', gọi next_podcast hoặc " \
+    "previous_podcast. " \
     "Khi người dùng muốn xem lịch âm hoặc ngày âm lịch, gọi " \
     "show_lunar_calendar. Nếu họ nêu một ngày dương lịch cụ thể như " \
     "'ngày 20 tháng 11', truyền day và month; nếu nêu năm thì truyền thêm " \
