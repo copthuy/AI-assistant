@@ -526,9 +526,9 @@ trong NVS. Danh sách đầy đủ các hạn chế:
 
 - Bản quyền: © 2026 copthuy.
 - Mã nguồn dự án: GPL-3.0 - xem [LICENSE](LICENSE).
-- `ESP32-audioI2S` 2.0.6: GPL-3.0.
-- `lvgl`: MIT.
-- `ArduinoJson`: MIT.
+- [`ESP32-audioI2S` 2.0.6](https://github.com/schreibfaul1/ESP32-audioI2S): GPL-3.0.
+- [`lvgl`](https://github.com/lvgl/lvgl): MIT.
+- [`ArduinoJson`](https://github.com/bblanchon/ArduinoJson): MIT.
 - Thuật toán lịch âm tham khảo từ [copthuy/amlich](https://github.com/copthuy/amlich)
   (dựa trên nghiên cứu của Hồ Ngọc Đức).
 - RoboEyes v1.1.2: [FluxGarage](https://github.com/FluxGarage/RoboEyes), GPL-3.0 (lấy qua `lib_deps`, patch khi build).
