@@ -810,29 +810,121 @@ Sau mỗi lần liên kết firmware, post-build script
 
 ---
 
-## 14. Gỡ lỗi
+## 14. Xử lý sự cố
 
-- Log serial mặc định bị tắt (`CORE_DEBUG_LEVEL=0`).
-- Chẩn đoán kết nối Gemini/WebSocket nằm sau `NET_DEBUG` trong `src/config.h`.
-  Đặt bằng `1`, build/nạp lại và đọc serial USB ở 115200 baud:
+### 14.1 Build và nạp firmware
+
+- Thiếu `include/secrets.h` gây lỗi biên dịch; sao chép tệp mẫu:
+
+  ```bash
+  cp include/secrets.example.h include/secrets.h
+  ```
+
+- Nếu esptool báo `Serial data stream stopped`, `Guru Meditation` hoặc
+  `Input/output error`, đưa board vào bootloader bằng USB reset rồi nạp lại.
+  Có thể ghi riêng app image bằng ROM loader:
+
+  ```bash
+  ~/.platformio/penv/bin/python \
+    ~/.platformio/packages/tool-esptoolpy/esptool.py \
+    --chip esp32s3 --port /dev/ttyACM0 --baud 115200 \
+    --before usb_reset --after hard_reset --no-stub \
+    write_flash --no-compress 0x10000 \
+    .pio/build/esp32-s3-supermini/firmware.bin
+  ```
+
+  Sau khi board đã ở bootloader, `pio run -t upload --upload-port /dev/ttyACM0`
+  cũng nạp được bình thường.
+
+- Nếu bootloader bị hỏng, ghi thêm các file trong
+  `.pio/build/esp32-s3-supermini/`:
+
+  - `bootloader.bin` tại `0x0`
+  - `partitions.bin` tại `0x8000`
+  - `boot_app0.bin` tại `0xe000`
+
+- Xoá toàn bộ flash/NVS khi cấu hình bị kẹt:
+
+  ```bash
+  ~/.platformio/penv/bin/python \
+    ~/.platformio/packages/tool-esptoolpy/esptool.py \
+    --chip esp32s3 --port /dev/ttyACM0 --baud 115200 \
+    --before usb_reset erase_flash
+  ```
+
+  Sau đó nạp lại firmware và cấu hình portal từ đầu.
+
+### 14.2 Portal và Wi-Fi
+
+- Soft-AP là **`Gemini-Setup`** dạng mở, không mật khẩu. Màn hình hiển thị QR
+  của `http://192.168.4.1/` và hướng dẫn kết nối.
+- Không vào được portal: kiểm tra đang kết nối đúng AP, mở trực tiếp
+  `http://192.168.4.1/`, hoặc giữ GP1 khoảng 3 giây để mở lại portal.
+- Dropdown Wi-Fi trống: bấm **Quét lại**. Thiết bị quét ở `WIFI_AP_STA` nên AP
+  vẫn hoạt động trong lúc quét.
+- Mạng đang lưu bị ẩn hoặc ngoài tầm vẫn xuất hiện ở cuối dropdown với nhãn
+  `(đã lưu)`.
+- Nếu vẫn lỗi, xoá flash theo mục 14.1 rồi nạp lại và cấu hình từ đầu.
+- Portal không có ô nhập SSID thủ công và không chọn múi giờ; múi giờ lấy từ
+  NVS (mặc định `Asia/Ho_Chi_Minh`).
+
+### 14.3 Âm thanh và micro
+
+- **Không có âm thanh:** kiểm tra MAX98357A `SD` nối 3V3, loa đúng cực,
+  INMP441 `L/R` nối GND; kiểm tra âm lượng. Radio/podcast dùng chung I2S1 nên
+  nhấn GP1 để dừng radio trước khi dùng Gemini.
+- **Âm thanh trả lời bị ngắt quãng:** firmware dùng ring PCM PSRAM 768 KB và
+  prebuffer thích nghi 500–2000 ms. Wi-Fi yếu là nguyên nhân phổ biến; kiểm tra
+  icon tín hiệu hoặc bật `NET_DEBUG` để xem RSSI. Có thể tăng
+  `PLAYBACK_PREBUFFER_MAX_MS` (ví dụ 3000) hoặc giảm
+  `PLAYBACK_PREBUFFER_MIN_MS` trong `src/config.h` để đổi độ trễ.
+- **Gemini không nghe rõ:** tăng `MIC_GAIN_FACTOR` (ví dụ 5.0) nếu thiếu nhạy,
+  giảm nếu bị rè; kiểm tra `L/R` nối GND và micro không bị che.
+
+### 14.4 Radio, podcast, thời tiết và lịch âm
+
+- **Radio không phát:** cần Wi-Fi; một số nhà mạng/VPN chặn HLS; thử mạng
+  khác. CDN VOV có thể tạm lỗi, firmware tự thử URL dự phòng. VOH FM 99.9 dùng
+  JWT hết hạn 2030-12-31.
+- **Không thấy thời tiết:** weather task chờ khoảng 10 giây sau khởi động.
+  Kiểm tra Wi-Fi và thử gọi trực tiếp:
+
+  ```bash
+  curl 'http://api.open-meteo.com/v1/forecast?latitude=10.8231&longitude=106.6297&current=temperature_2m,relative_humidity_2m,weather_code,is_day&timezone=auto'
+  ```
+
+  Bật `NET_DEBUG` để xem log `[weather]`.
+- **Lịch âm sai ngày:** múi giờ mặc định `Asia/Ho_Chi_Minh` (UTC+7); lịch âm
+  tính theo quy ước Việt Nam nên có thể khác lịch Trung Quốc.
+
+### 14.5 Gemini và mạng
+
+- Key phải có quyền dùng model Live đang chọn (`GEMINI_MODEL_31` hoặc
+  `GEMINI_MODEL_38`). Nếu phiên đóng ngay sau setup, kiểm tra hạn mức và quyền
+  của key trong AI Studio.
+- `tools/validate_tool_declarations.py` kiểm tra phần bọc bắt buộc
+  `{"functionDeclarations":[...]}`; thiếu phần bọc sẽ bị Gemini từ chối với
+  `Unknown name "name" at 'setup.tools[0]'`.
+- Khi cần chẩn đoán kết nối, bật `NET_DEBUG` theo mục 14.6.
+
+### 14.6 Log serial và chẩn đoán nâng cao
+
+- Log serial mặc định bị tắt (`CORE_DEBUG_LEVEL=0`). Bật `NET_DEBUG` trong
+  `src/config.h`, build/nạp lại và đọc USB serial ở 115200 baud:
 
   ```bash
   pio device monitor
-  # hoặc, nếu phải mở terminal thủ công:
+  # hoặc mở terminal thủ công:
   python3 -m serial.tools.miniterm /dev/ttyACM0 115200
   ```
 
-  Log gồm heap/PSRAM còn trống, trạng thái bắt tay TLS, kích thước setup, mã/lý
-  do server đóng kết nối, backoff kết nối lại và chẩn đoán HTTP/parse/giá trị
-  thời tiết. Đặt lại `0` khi dùng bình thường.
-- `tools/validate_tool_declarations.py` cũng kiểm tra phần bọc bắt buộc
-  `{"functionDeclarations":[...]}`; thiếu phần bọc sẽ bị Gemini từ chối với
-  `Unknown name "name" at 'setup.tools[0]'`.
+  Log gồm heap/PSRAM còn trống, bắt tay TLS, kích thước setup, mã/lý do server
+  đóng kết nối, backoff kết nối lại và chẩn đoán HTTP/parse/giá trị thời tiết.
+  Đặt lại `0` khi dùng bình thường.
 - Các bộ đếm runtime `gDroppedChunks`, `gOverflows`, `gReconnects`, `gRecycles`
   và `gUnderruns` hữu ích khi gặp sự cố âm thanh/mạng.
-- Nếu nạp firmware làm rớt kết nối USB-Serial/JTAG, dùng lệnh ROM loader trong
-  mục xử lý sự cố của README.
-- Thiếu `include/secrets.h` gây lỗi biên dịch; hãy sao chép tệp mẫu.
+- Gọi giọng nói “kiểm tra thiết bị” để đọc `get_status` (RSSI, reconnect, frame
+  mic mất, underrun, RAM/PSRAM, uptime) khi không có cáp USB.
 
 ---
 

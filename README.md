@@ -416,94 +416,18 @@ dẫn Gemini nằm trong [`src/system_prompt.h`](src/system_prompt.h).
 
 ---
 
-## Xử lý sự cố
+## Sự cố thường gặp
 
-### Không build được vì thiếu `secrets.h`
-
-```bash
-cp include/secrets.example.h include/secrets.h
-```
-
-### Nạp firmware bị ngắt kết nối USB-Serial/JTAG
-
-Nếu esptool báo `Serial data stream stopped` hoặc `Guru Meditation`, nạp riêng
-application image bằng ROM loader:
-
-```bash
-~/.platformio/penv/bin/python \
-  ~/.platformio/packages/tool-esptoolpy/esptool.py \
-  --chip esp32s3 --port /dev/ttyACM0 --baud 115200 \
-  --before usb_reset --after hard_reset --no-stub \
-  write_flash --no-compress 0x10000 \
-  .pio/build/esp32-s3-supermini/firmware.bin
-```
-
-Nếu bootloader bị hỏng, ghi thêm các file trong
-`.pio/build/esp32-s3-supermini/`:
-
-- `bootloader.bin` tại `0x0`
-- `partitions.bin` tại `0x8000`
-- `boot_app0.bin` tại `0xe000`
-
-### Không vào được portal
-
-- Kiểm tra đang kết nối đúng Wi-Fi `Gemini-Setup`.
-- Mở trực tiếp `http://192.168.4.1/`.
-- Giữ GP1 khoảng 3 giây để mở lại portal.
-- Nếu vẫn lỗi, xóa NVS rồi cấu hình lại. Lệnh an toàn để xóa toàn bộ flash:
-  ```bash
-  ~/.platformio/penv/bin/python \
-    ~/.platformio/packages/tool-esptoolpy/esptool.py \
-    --chip esp32s3 --port /dev/ttyACM0 erase_flash
-  ```
-  Sau đó nạp lại firmware và cấu hình portal từ đầu.
-
-### Không có âm thanh
-
-- Kiểm tra MAX98357A `SD` nối 3V3 và loa đúng cực.
-- Kiểm tra INMP441 `L/R` nối GND.
-- Thử tăng âm lượng bằng giọng nói hoặc kiểm tra `volume` trong NVS.
-- Radio/podcast dùng chung I2S1; nhấn GP1 để dừng radio trước khi dùng Gemini.
-
-### Âm thanh trả lời bị ngắt quãng
-
-- Firmware dùng ring PCM PSRAM 768 KB và prebuffer thích nghi 500-2000 ms:
-  prebuffer tự tăng sau lượt bị hụt frame và giảm sau lượt phát sạch.
-- Wi-Fi yếu là nguyên nhân phổ biến. Kiểm tra icon tín hiệu hoặc bật
-  `NET_DEBUG 1` để xem RSSI; đưa thiết bị lại gần router.
-- Nếu vẫn còn hụt, tăng `PLAYBACK_PREBUFFER_MAX_MS` trong `src/config.h`
-  (ví dụ 3000) và nạp lại. Nếu mạng tốt nhưng muốn trợ lý trả lời sớm hơn,
-  giảm `PLAYBACK_PREBUFFER_MIN_MS`.
-
-### Gemini không nghe rõ giọng nói
-
-- Firmware đã tăng gain micro lên 4.0 (+6 dB) và có soft-limiter. Nếu vẫn chưa
-  đủ nhạy, tăng `MIC_GAIN_FACTOR` trong `src/config.h` (ví dụ 5.0) và nạp lại.
-- Nếu giọng bị rè khi nói lớn, giảm `MIC_GAIN_FACTOR` hoặc giữ khoảng cách
-  micro xa miệng hơn.
-- Kiểm tra `L/R` của INMP441 nối GND và micro không bị che bởi vỏ hộp.
-
-### Radio không phát
-
-- Radio cần Wi-Fi; kiểm tra kết nối mạng.
-- Một số nhà mạng/VPN chặn HLS; thử mạng khác.
-- CDN VOV có thể tạm thời không khả dụng; firmware tự thử URL dự phòng cho
-  các kênh VOV. VOH FM 99.9 không có URL dự phòng và dùng JWT hết hạn 2030-12-31.
-
-### Không thấy thời tiết
-
-- Kiểm tra Wi-Fi đang kết nối; weather task chờ khoảng 10 giây sau khi khởi động.
-- Thử gọi trực tiếp từ PC:
-  ```bash
-  curl 'http://api.open-meteo.com/v1/forecast?latitude=10.8231&longitude=106.6297&current=temperature_2m,relative_humidity_2m,weather_code,is_day&timezone=auto'
-  ```
-- Bật `NET_DEBUG` trong `src/config.h`, nạp lại và xem log `[weather]` để biết
-  lỗi HTTP/parse/giá trị.
-
-### Lịch âm sai ngày
-
-- Múi giờ mặc định `Asia/Ho_Chi_Minh` (lưu trong NVS). Lịch âm dùng UTC+7.
-- Lịch âm tính theo quy ước Việt Nam; có thể khác lịch Trung Quốc ở một số năm.
+| Hiện tượng | Xử lý nhanh |
+|---|---|
+| Không vào được portal | Kết nối Wi-Fi `Gemini-Setup` (mạng mở), mở `http://192.168.4.1/`, hoặc giữ GP1 khoảng 3 giây để mở lại portal. |
+| Không có âm thanh | Kiểm tra MAX98357A `SD` nối 3V3 và loa đúng cực; INMP441 `L/R` nối GND; nhấn GP1 để dừng radio trước khi dùng Gemini. |
+| Âm thanh trả lời bị ngắt quãng | Wi-Fi yếu là nguyên nhân phổ biến; đưa thiết bị lại gần router hoặc tăng `PLAYBACK_PREBUFFER_MAX_MS` trong `src/config.h`. |
+| Gemini không nghe rõ | Tăng `MIC_GAIN_FACTOR` trong `src/config.h`; kiểm tra micro không bị che bởi vỏ hộp. |
+| Radio không phát | Radio cần Wi-Fi; thử mạng khác nếu HLS/VPN bị chặn. |
+| Không thấy thời tiết | Chờ khoảng 10 giây sau khởi động và kiểm tra kết nối Wi-Fi. |
+| Lịch âm sai ngày | Múi giờ mặc định `Asia/Ho_Chi_Minh` (lưu trong NVS); lịch âm dùng UTC+7. |
+| Nạp firmware lỗi USB-Serial/JTAG | Xem quy trình ROM loader và phục hồi bootloader trong [DOCUMENT.md §14](DOCUMENT.md#14-xử-lý-sự-cố). |
 
 ### Kiểm tra tình trạng thiết bị
 
@@ -513,10 +437,8 @@ Thiết bị gọi `get_status` và đọc RSSI, số lần reconnect, frame mic
 underrun, dung lượng RAM/PSRAM còn trống và thời gian hoạt động. Hữu ích khi
 không có cáp USB để xem log.
 
-### Chẩn đoán nâng cao
-
-Log serial, `NET_DEBUG` và kiểm tra JSON tool:
-[xem DOCUMENT.md §14](DOCUMENT.md#14-gỡ-lỗi).
+Chi tiết đầy đủ, log serial và chẩn đoán nâng cao:
+[xem DOCUMENT.md §14](DOCUMENT.md#14-xử-lý-sự-cố).
 
 ---
 
