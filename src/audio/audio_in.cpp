@@ -97,15 +97,34 @@ void audioInDrain() {
     }
 }
 
+// Soft-knee limiter for the higher microphone gain. It compresses peaks
+// above ~-1.4 dBFS instead of hard-clipping them, which keeps speech
+// intelligible when the user speaks loudly close to the microphone.
+static inline int16_t softLimit(int32_t v) {
+    constexpr int32_t kKnee = 28000;
+    constexpr int32_t kCeil = 32767;
+    if (v > kKnee) {
+        const int32_t excess = v - kKnee;
+        return (int16_t)(kKnee +
+                         (int32_t)((int64_t)excess * (kCeil - kKnee) /
+                                   (excess + (kCeil - kKnee) / 2)));
+    }
+    if (v < -kKnee) {
+        const int32_t excess = -v - kKnee;
+        return (int16_t)(-(kKnee +
+                           (int32_t)((int64_t)excess * (kCeil - kKnee) /
+                                     (excess + (kCeil - kKnee) / 2))));
+    }
+    return (int16_t)v;
+}
+
 void audioApplyGain(int16_t* buf, size_t sampleCount, float gain) {
     if (buf == nullptr || gain == 1.0f) {
         return;
     }
     for (size_t i = 0; i < sampleCount; ++i) {
         int32_t v = (int32_t)((float)buf[i] * gain);
-        if (v > INT16_MAX) v = INT16_MAX;
-        if (v < -INT16_MAX) v = -INT16_MAX;
-        buf[i] = (int16_t)v;
+        buf[i] = softLimit(v);
     }
 }
 

@@ -14,7 +14,7 @@
 
 namespace {
 
-constexpr uint32_t kMaxBackoffMs = 30000;
+constexpr uint32_t kMaxBackoffMs = 15000;
 
 void flushOutboundAudio() {
     uint8_t idx;

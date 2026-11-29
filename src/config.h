@@ -41,9 +41,10 @@
 // benefit, but the mic TX queue starts dropping chunks, so keep it off.
 #define WIFI_MODEM_SLEEP   0
 
-// Transmit power. 11 dBm saved power on a close router but made association
-// marginal; 17 dBm gives a much more reliable link without full heat.
-#define WIFI_TX_POWER      WIFI_POWER_17dBm
+// Transmit power. 17 dBm was marginal with a distant router; use the maximum
+// supported by the ESP32-S3 (19.5 dBm) for a more reliable uplink. Re-applied
+// after association because the driver can reset it.
+#define WIFI_TX_POWER      WIFI_POWER_19_5dBm
 
 // Config input on GP1. Do not use BOOT/GPIO0.
 // The touch sensor idles LOW and drives HIGH while touched (active-high).
@@ -77,7 +78,9 @@
 // ---- Audio format ----
 #define MIC_SAMPLE_RATE    16000
 #define SPK_SAMPLE_RATE    24000
-#define MIC_GAIN_FACTOR    2.0f
+// +6 dB over the previous 2.0; a soft limiter in audioApplyGain prevents hard
+// clipping on loud speech.
+#define MIC_GAIN_FACTOR    4.0f
 
 // 80 % is the normal listening level. Above that the Gemini/reply path gets a
 // little extra software gain, while the radio output is already at its maximum.
@@ -118,9 +121,11 @@
 #define MIC_CHUNK_SAMPLES  (MIC_SAMPLE_RATE * MIC_CHUNK_MS / 1000)  // 1600
 
 // ---- Audio buffers (PSRAM) ----
-// This board has 2 MB PSRAM. 512 KB is ~10.9 s of 24 kHz mono 16-bit audio;
-// TCP backpressure handles replies longer than that.
-#define PCM_STREAM_BYTES          (512 * 1024)
+// This board has 2 MB PSRAM. The PCM ring is allocated at boot with a
+// fallback if the larger size does not fit alongside the radio/WS buffers.
+// 768 KB is ~16.4 s of 24 kHz mono 16-bit audio; 512 KB is ~10.9 s.
+#define PCM_STREAM_BYTES_MAX      (768 * 1024)
+#define PCM_STREAM_BYTES_MIN      (512 * 1024)
 #define WS_RX_ASSEMBLY_BYTES      (96 * 1024)
 
 // ---- Internet radio buffer ----
@@ -133,9 +138,20 @@
 #define TX_SLOT_BYTES             5120
 #define TX_SLOT_COUNT             4
 
-#define PLAYBACK_PREBUFFER_MS       300
-#define PLAYBACK_PREBUFFER_BYTES    ((size_t)SPK_SAMPLE_RATE * 2 * PLAYBACK_PREBUFFER_MS / 1000)
-#define PLAYBACK_PREBUFFER_MAX_WAIT_MS 700
+// ---- Playback jitter buffer ----
+// The speaker starts after a small reserve, then grows the reserve only when
+// a turn actually underruns. This keeps latency low on good Wi-Fi and rides
+// out multi-second stalls on a slow link.
+#define PLAYBACK_PREBUFFER_MIN_MS   500
+#define PLAYBACK_PREBUFFER_MAX_MS   2000
+#define PLAYBACK_PREBUFFER_STEP_MS  250
+#define PLAYBACK_PREBUFFER_DECAY_MS 100
+// Start even below target after this long, so a trickling stream still plays.
+#define PLAYBACK_PREBUFFER_MAX_WAIT_MS 2500
+// Never reserve more than this fraction of the actual PSRAM PCM ring.
+#define PLAYBACK_PREBUFFER_RING_DIV 4
+#define PLAYBACK_PREBUFFER_BYTES(ms) \
+    ((size_t)SPK_SAMPLE_RATE * 2 * (size_t)(ms) / 1000)
 #define SPEAK_TAIL_MS               300
 
 // ---- Clock / timezone ----
@@ -176,12 +192,17 @@
 // If the user says "dừng"/"tạm biệt", let Gemini finish its short goodbye but
 // never wait longer than this before pausing the microphone.
 #define VOICE_STOP_TIMEOUT_MS 8000
-#define VOICE_RMS_THRESHOLD 800.0f
+// Scaled with MIC_GAIN_FACTOR so the local "Đang nghe" indicator does not
+// trigger on amplified room noise.
+#define VOICE_RMS_THRESHOLD 1600.0f
 
 // ---- Gemini Live ----
 #define GEMINI_HOST   "generativelanguage.googleapis.com"
 #define GEMINI_PORT   443
 #define GEMINI_PATH   "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+// Gemini Live model ids. 3.1 is a preview endpoint: verify it against the
+// Gemini API changelog when updating this firmware, or the session setup will
+// be rejected after Google retires it.
 #define GEMINI_MODEL_31 "models/gemini-3.1-flash-live-preview"
 #define GEMINI_MODEL_38 "models/gemini-3.8-live"
 #define GEMINI_VOICE  "Zephyr"

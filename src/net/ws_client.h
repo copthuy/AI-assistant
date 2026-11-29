@@ -62,6 +62,7 @@ public:
 
 private:
     bool readExact(uint8_t* dst, size_t n, uint32_t timeoutMs);
+    bool writeAll(const uint8_t* data, size_t len, uint32_t timeoutMs);
     bool sendFrame(uint8_t opcode, const uint8_t* payload, size_t len);
     bool readFrame(uint32_t timeoutMs);
     void fail(const char* why);

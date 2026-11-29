@@ -16,6 +16,7 @@ std::atomic<uint32_t> gLastVoiceMs(0);
 std::atomic<uint32_t> gLastConversationMs(0);
 
 StreamBufferHandle_t gPcmOut = nullptr;
+size_t gPcmStreamBytes = 0;
 
 QueueHandle_t gTxReady = nullptr;
 QueueHandle_t gTxFree = nullptr;
@@ -41,14 +42,37 @@ bool appStateBegin() {
         return false;
     }
 
-    uint8_t* pcmStore = (uint8_t*)psAlloc(PCM_STREAM_BYTES + 1);
+    // Try the larger ring first, then step down if PSRAM is fragmented or
+    // already partly used. The actual size caps the adaptive prebuffer.
+    size_t pcmBytes = PCM_STREAM_BYTES_MAX;
+    uint8_t* pcmStore = nullptr;
+    while (pcmBytes >= PCM_STREAM_BYTES_MIN) {
+        pcmStore = (uint8_t*)psAlloc(pcmBytes + 1);
+        if (pcmStore != nullptr) {
+            gPcmStreamBytes = pcmBytes;
+            break;
+        }
+        if (pcmBytes == PCM_STREAM_BYTES_MIN) {
+            break;
+        }
+        pcmBytes -= (128 * 1024);
+        if (pcmBytes < PCM_STREAM_BYTES_MIN) {
+            pcmBytes = PCM_STREAM_BYTES_MIN;
+        }
+    }
     if (pcmStore == nullptr) {
         return false;
     }
-    gPcmOut = xStreamBufferCreateStatic(PCM_STREAM_BYTES, 1, pcmStore, &sPcmCtrl);
+    gPcmOut = xStreamBufferCreateStatic(gPcmStreamBytes, 1, pcmStore,
+                                        &sPcmCtrl);
     if (gPcmOut == nullptr) {
         return false;
     }
+#if NET_DEBUG
+    Serial.printf("[state] PCM ring=%u bytes (free psram=%u)\n",
+                  (unsigned)gPcmStreamBytes,
+                  (unsigned)ESP.getFreePsram());
+#endif
 
     gTxSlots = (uint8_t*)psAlloc((size_t)TX_SLOT_COUNT * TX_SLOT_BYTES);
     if (gTxSlots == nullptr) {

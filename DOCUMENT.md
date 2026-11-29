@@ -31,7 +31,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.23 MB trên phân vùng app 3 MB (41.0 %) |
+| Flash | ~1.23 MB trên phân vùng app 3 MB (41.1 %) |
 | RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
@@ -111,6 +111,10 @@ hàn trực tiếp cell Li-ion/LiPo 3.7 V (đầy 4.2 V); board tự sạc qua U
 | Gemini → loa | 24 kHz, mono, PCM 16-bit |
 | Radio/podcast Internet | HLS/AAC (dự phòng MP3-in-TS) qua MAX98357A |
 
+Micro được khuếch đại +6 dB (`MIC_GAIN_FACTOR` 4.0) và qua bộ soft-limiter
+trước khi gửi Gemini, để giọng nói ở xa vẫn rõ mà không bị méo gắt khi nói lớn.
+Ngưỡng RMS cục bộ cho nhãn "Đang nghe" được nâng tương ứng lên 1600.
+
 ### 2.5 Vỏ hộp 3D
 
 Vỏ hộp được thiết kế trong [FreeCAD](https://www.freecad.org/). Tệp nguồn và
@@ -186,8 +190,13 @@ Gemini ──WSS──> net_task ──base64 decode──> gPcmOut ──> spea
 ```
 
 - `mic_task` chỉ gửi âm thanh ở trạng thái `CONV_LISTENING`.
-- `speaker_task` nạp trước một buffer nhỏ trước khi phát
-  (`PLAYBACK_PREBUFFER_MS`) và ghi khoảng lặng sau mỗi lượt.
+- `speaker_task` nạp trước thích nghi 500–2000 ms trước khi phát: mục tiêu
+  tăng 250 ms sau một lượt bị hụt frame và giảm 100 ms sau lượt sạch. Trong
+  lượt, task giữ trạng thái primed; buffer cạn tạm thời chỉ gây một khoảng
+  lặng ngắn ở DMA, không nạp lại toàn bộ prebuffer. Sau mỗi lượt task ghi
+  thêm `SPEAK_TAIL_MS` khoảng lặng.
+- `gPcmOut` là ring PSRAM 768 KB (tự lùi về 512 KB nếu thiếu bộ nhớ), khoảng
+  16.4 s audio 24 kHz; prebuffer bị giới hạn dưới 1/4 dung lượng ring.
 - Đường radio tạm dừng `speaker_task` trước khi cài driver I2S riêng và khôi
   phục sau khi gỡ (`speakerPathSuspend/Resume`).
 - `gFlushPlayback` yêu cầu task loa xả PCM cũ còn tồn.
@@ -221,8 +230,10 @@ Gemini ──WSS──> net_task ──base64 decode──> gPcmOut ──> spea
   đánh thức.
 - Khi đếm ngược đang chạy hoặc tạm dừng, quy tắc deep sleep do không hoạt động
   bị bỏ qua để không làm mất bộ đếm.
-- Tối ưu kết nối: `WIFI_TX_POWER` dùng 17 dBm thay vì 11 dBm; NTP boot chỉ chờ
-  1 s (`alarmResync()` chạy lại khi đồng hồ đồng bộ); SPIFFS được mount sau khi
+- Tối ưu kết nối: `WIFI_TX_POWER` dùng 19.5 dBm (mức cao nhất của ESP32-S3),
+  tắt modem sleep, bật TCP no-delay và retry ghi TLS từng phần thay vì cắt
+  phiên khi mạng chậm; backoff Wi-Fi tối đa 10 s. NTP boot chỉ chờ 1 s
+  (`alarmResync()` chạy lại khi đồng hồ đồng bộ); SPIFFS được mount sau khi
   task mạng bắt đầu để lần format đầu không làm chậm Gemini; phiên Gemini luôn
   được giữ ấm khi pause/radio và chỉ reconnect nền, nên GP1 không phải chờ bắt
   tay; TLS handshake bị giới hạn 10 s để mạng xấu thất bại nhanh và thử lại thay
@@ -274,7 +285,7 @@ khi kết nối lại, vì handle cũ thuộc model/setup trước.
 ### 5.2 Tái tạo phiên
 
 `SESSION_RECYCLE_MS` (8 phút) và `goAway` từ server kích hoạt kết nối lại tại
-ranh giới lượt. Backoff tăng theo cấp số nhân có jitter, tối đa 30 s.
+ranh giới lượt. Backoff tăng theo cấp số nhân có jitter, tối đa 15 s.
 
 ### 5.3 Frame âm thanh
 
@@ -521,6 +532,7 @@ thuộc Arduino.
 | `display_canvas.*` | Khởi tạo SSD1306 SPI + framebuffer/hàm vẽ cơ bản |
 | `display_text.*` | UTF-8, font dự phòng tiếng Việt/CJK, font lưới 5×7 |
 | `roboeyes_display.*` | API hiển thị công khai, vòng đời, màn hình đồng hồ/trạng thái/danh sách |
+| `roboeyes_status.cc` | Pin, Wi-Fi, icon kết nối, trạng thái radio/podcast |
 | `roboeyes_display_impl.h` | `RoboEyesImpl` riêng dùng trong một TU |
 | `roboeyes_display_calendar.cc` | Màn hình lịch tháng dương + âm lịch |
 | `icons.h` | Bitmap pin, báo thức, kết nối, mức tín hiệu Wi-Fi |
@@ -551,6 +563,7 @@ Bố cục icon trên màn hình đồng hồ:
 | `config_portal.*` | Soft-AP, DNS captive, form web |
 | `timezone.*` | Bảng nhỏ IANA → POSIX TZ |
 | `text_match.*` | So khớp cụm lệnh nguyên cụm |
+| `sort_order.h` | Sắp xếp index báo thức/sự kiện theo epoch |
 
 ### 7.6 Các tệp khác
 
@@ -558,7 +571,7 @@ Bố cục icon trên màn hình đồng hồ:
 |---|---|
 | `src/config.h` | Sơ đồ chân, buffer, thời gian, preamp radio, tham số |
 | `src/system_prompt.h` | System instruction cho Gemini |
-| `src/third_party/FluxGarage_RoboEyes.h` | Engine hoạt ảnh [RoboEyes](https://github.com/FluxGarage/RoboEyes), GPL-3.0 |
+| `platformio.ini` | `lib_deps` cho RoboEyesv1.1.2 (GPL-3.0) |
 | `include/secrets.example.h` | Mẫu thông tin đăng nhập cục bộ |
 | `include/secrets.h` | Thông tin đăng nhập cục bộ, đã gitignore |
 
@@ -706,7 +719,8 @@ Phụ thuộc:
 - ArduinoJson 7.x
 - LVGL 9.x (định dạng font)
 - ESP32-audioI2S 2.0.6 (GPL-3.0), được patch khi build
-- FluxGarage RoboEyes (GPL-3.0), header trong `src/third_party/`
+- FluxGarage RoboEyes v1.1.2 (GPL-3.0), lấy từ GitHub và được patch thứ tự
+  khai báo `spaceBetween` khi build (`tools/patch_roboeyes.py`)
 
 ### 12.2 Build và nạp
 
@@ -732,7 +746,7 @@ Sau mỗi lần liên kết firmware, post-build script
 | `0x10000`, 3 MB | Ứng dụng |
 | `0x310000`, 960 KB | SPIFFS: clip nhắc sự kiện `/evt<id>.pcm` |
 | NVS | Thông tin đăng nhập, báo thức, sự kiện, âm lượng |
-| PSRAM | Luồng PCM (512 KB), WS RX (96 KB), TX slot, buffer radio (512 KB) |
+| PSRAM | Luồng PCM (768 KB, dự phòng 512 KB), WS RX (96 KB), TX slot, buffer radio (512 KB) |
 
 ### 12.4 Công cụ
 

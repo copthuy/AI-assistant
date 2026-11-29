@@ -72,6 +72,8 @@ bool WsClient::connect() {
 #endif
         return false;
     }
+    // Interactive audio: do not let Nagle batch small WebSocket frames.
+    _tls.setNoDelay(true);
 
     // --- Build the handshake -------------------------------------------------
     uint8_t nonce[16];
@@ -222,7 +224,7 @@ bool WsClient::sendFrame(uint8_t opcode, const uint8_t* payload, size_t len) {
     memcpy(hdr + h, mask, 4);
     h += 4;
 
-    if (_tls.write(hdr, h) != h) {
+    if (!writeAll(hdr, h, 2000)) {
         fail("header write failed");
         return false;
     }
@@ -238,13 +240,37 @@ bool WsClient::sendFrame(uint8_t opcode, const uint8_t* payload, size_t len) {
         for (size_t i = 0; i < n; i++) {
             block[i] = payload[off + i] ^ mask[(off + i) & 3];
         }
-        if (_tls.write(block, n) != n) {
+        if (!writeAll(block, n, 2000)) {
             fail("payload write failed");
             return false;
         }
         off += n;
     }
 
+    return true;
+}
+
+// WiFiClientSecure::write() may accept only part of a buffer, especially on a
+// weak or congested link. Retry the remainder instead of treating a short
+// write as a dead connection.
+bool WsClient::writeAll(const uint8_t* data, size_t len, uint32_t timeoutMs) {
+    size_t   off   = 0;
+    uint32_t start = millis();
+    while (off < len) {
+        const size_t n = _tls.write(data + off, len - off);
+        if (n > 0) {
+            off += n;
+            start = millis();
+            continue;
+        }
+        if (!_tls.connected()) {
+            return false;
+        }
+        if (millis() - start > timeoutMs) {
+            return false;
+        }
+        delay(1);
+    }
     return true;
 }
 

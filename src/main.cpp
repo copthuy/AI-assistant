@@ -91,6 +91,16 @@ void toggleAssistantPause() {
     }
 }
 
+// Stop Internet radio/podcast and clear both status indicators. The caller
+// decides what to show next.
+void stopRadioWithUi() {
+    if (radioIsPlaying()) {
+        radioStop();
+    }
+    gDisplay.SetRadio(false);
+    gDisplay.SetPodcast(false);
+}
+
 // Waits for Gemini's short goodbye after a voice stop ("tạm biệt", ...), then
 // pauses. A timeout keeps the device from hanging if no reply arrives.
 void processVoiceStop() {
@@ -156,11 +166,7 @@ void triggerEventReminderIfDue() {
         return;
     }
 
-    if (radioIsPlaying()) {
-        radioStop();
-        gDisplay.SetRadio(false);
-        gDisplay.SetPodcast(false);
-    }
+    stopRadioWithUi();
 
     // Keep the Gemini session and gConv intact. Only mute the mic and lend
     // I2S1 to the reminder for a few seconds; gConv must not be changed here or
@@ -200,12 +206,11 @@ void triggerAlarmIfDue() {
     if (!alarmTakeDue(now, label, sizeof(label))) {
         return;
     }
+    // No idOut needed: repeating alarms are rescheduled inside alarmTakeDue(),
+    // and one-shot alarms delete themselves. Event reminders do need the id to
+    // delete the saved confirmation clip.
 
-    if (radioIsPlaying()) {
-        radioStop();
-        gDisplay.SetRadio(false);
-        gDisplay.SetPodcast(false);
-    }
+    stopRadioWithUi();
 
     // Keep an active Gemini session alive after the alarm, just like an event
     // reminder. A paused device stays paused.
@@ -270,9 +275,7 @@ uint64_t nextWakeUsIfPending() {
 // countdown.
 bool enterDeepSleep(const char* message) {
     if (radioIsPlaying()) {
-        radioStop();
-        gDisplay.SetRadio(false);
-        gDisplay.SetPodcast(false);
+        stopRadioWithUi();
         delay(100);
     }
     if (!gPaused.load()) {
@@ -429,9 +432,7 @@ void loop() {
         } else if (screenAppDismiss()) {
             // Short press closes a voice-opened calendar/lunar screen.
         } else if (radioIsPlaying()) {
-            radioStop();
-            gDisplay.SetRadio(false);
-            gDisplay.SetPodcast(false);
+            stopRadioWithUi();
             gDisplay.ShowText("Đã tắt", 1500);
             gUiHoldUntil = millis() + 1500;
         } else {
@@ -462,11 +463,7 @@ void loop() {
             gTurnCount.load() != countdownPauseTurn &&
             gConv.load() == CONV_LISTENING;
         if ((turnDone && pendingMs >= 1000) || pendingMs >= 10000) {
-            if (radioIsPlaying()) {
-                radioStop();
-                gDisplay.SetRadio(false);
-                gDisplay.SetPodcast(false);
-            }
+            stopRadioWithUi();
             pauseAssistant();
             countdownClearPausePending();
             gDisplay.SetCountdown(countdownRemainingSeconds(),
@@ -510,11 +507,7 @@ void loop() {
     const bool countdownActive = countdownIsActive();
 
     if (countdownCompleted) {
-        if (radioIsPlaying()) {
-            radioStop();
-            gDisplay.SetRadio(false);
-            gDisplay.SetPodcast(false);
-        }
+        stopRadioWithUi();
         audioOutPlayCountdownEnd();
         gDisplay.ClearCountdown();
         // The chime has finished: unmute and return to the clock. The Gemini
@@ -581,6 +574,8 @@ void loop() {
     }
     const RadioEvent radioEvent = radioProcess();
     if (radioEvent == RadioEvent::STARTED) {
+        // Radio owns the screen now; do not let an old reminder hold mask it.
+        gUiHoldUntil = 0;
         if (radioIsPodcast()) {
             gDisplay.SetRadio(false);
             gDisplay.SetPodcast(true);

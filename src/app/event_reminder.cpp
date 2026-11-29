@@ -12,6 +12,7 @@
 #include "config.h"
 #include "event_audio.h"
 #include "roboeyes_display.h"
+#include "sort_order.h"
 #include "text_match.h"
 
 extern RoboEyesDisplay gDisplay;
@@ -246,16 +247,8 @@ void buildListTextLocked(int maxLines, char* out, size_t len) {
     for (uint8_t i = 0; i < sCount; ++i) {
         order[i] = i;
     }
-    for (uint8_t i = 1; i < sCount; ++i) {
-        const uint8_t key = order[i];
-        int8_t j = (int8_t)i - 1;
-        while (j >= 0 && sEvents[order[j]].eventEpoch >
-                            sEvents[key].eventEpoch) {
-            order[j + 1] = order[j];
-            --j;
-        }
-        order[j + 1] = key;
-    }
+    sortOrderByEpoch(order, sCount,
+                     [](uint8_t i) { return sEvents[i].eventEpoch; });
 
     size_t used = (size_t)snprintf(out, len, "Sự kiện\n");
     int shown = 0;

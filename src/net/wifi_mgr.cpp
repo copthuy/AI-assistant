@@ -46,6 +46,11 @@ bool wifiBegin(uint32_t timeoutMs) {
     WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
+#if !WIFI_MODEM_SLEEP
+    // Keep the radio awake during association as well; the driver may apply
+    // modem sleep as soon as the STA interface starts.
+    WiFi.setSleep(false);
+#endif
     WiFi.begin(ssid.c_str(), password.c_str());
 
     // setTxPower() needs the STA interface to be started, so call it after
@@ -61,8 +66,9 @@ bool wifiBegin(uint32_t timeoutMs) {
         return false;
     }
 
-    // Apply the power policy after the STA is associated; some drivers reset
-    // the sleep mode during connection.
+    // Re-apply after association: some drivers reset TX power and power-save
+    // mode during the connect sequence.
+    WiFi.setTxPower(WIFI_TX_POWER);
 #if WIFI_MODEM_SLEEP
     // WIFI_PS_MIN_MODEM: the STA naps between DTIM beacons but still receives
     // buffered TCP data at every wakeup. The CPU/mic never sleep.
@@ -77,8 +83,12 @@ bool wifiBegin(uint32_t timeoutMs) {
 void wifiEnsure() {
     if (wifiIsConnected()) {
         if (sDownSince != 0) {
+            // A recovery/roaming reconnect can reset the PHY settings.
+            WiFi.setTxPower(WIFI_TX_POWER);
 #if WIFI_MODEM_SLEEP
             WiFi.setSleep(true);
+#else
+            WiFi.setSleep(false);
 #endif
             sDownSince = 0;
             sBackoffMs = 1000;
@@ -103,10 +113,13 @@ void wifiEnsure() {
         return;
     }
     WiFi.disconnect();
+#if !WIFI_MODEM_SLEEP
+    WiFi.setSleep(false);
+#endif
     WiFi.begin(ssid.c_str(), password.c_str());
 
     sNextAttempt = now + sBackoffMs;
-    sBackoffMs   = (sBackoffMs * 2 > 30000) ? 30000 : sBackoffMs * 2;
+    sBackoffMs   = (sBackoffMs * 2 > 10000) ? 10000 : sBackoffMs * 2;
 }
 
 // -----------------------------------------------------------------------------

@@ -40,6 +40,8 @@ extern std::atomic<uint32_t> gLastConversationMs;
 
 // Decoded 24 kHz reply PCM: Gemini client -> speaker task.
 extern StreamBufferHandle_t gPcmOut;
+// Actual size of gPcmOut (may be PCM_STREAM_BYTES_MIN if PSRAM was tight).
+extern size_t gPcmStreamBytes;
 
 // Outbound 100 ms JSON frames: microphone task -> network task.
 extern QueueHandle_t gTxReady;

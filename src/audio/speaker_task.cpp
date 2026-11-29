@@ -26,12 +26,41 @@ void drainPcmOut() {
     }
 }
 
-void endTurnIfDone() {
+// Target reserve for the next turn. It grows only after a turn underruns and
+// decays after a clean turn, so good Wi-Fi keeps latency low while a slow
+// link automatically builds a larger reserve.
+uint32_t sPrebufferTargetMs = PLAYBACK_PREBUFFER_MIN_MS;
+bool sUnderrunThisTurn = false;
+
+size_t prebufferTargetBytes() {
+    size_t bytes = PLAYBACK_PREBUFFER_BYTES(sPrebufferTargetMs);
+    const size_t ringCap = gPcmStreamBytes / PLAYBACK_PREBUFFER_RING_DIV;
+    if (ringCap > 0 && bytes > ringCap) {
+        bytes = ringCap;
+    }
+    return bytes;
+}
+
+void adaptPrebuffer(bool underran) {
+    if (underran) {
+        const uint32_t next = sPrebufferTargetMs + PLAYBACK_PREBUFFER_STEP_MS;
+        sPrebufferTargetMs =
+            next > PLAYBACK_PREBUFFER_MAX_MS ? PLAYBACK_PREBUFFER_MAX_MS : next;
+    } else if (sPrebufferTargetMs > PLAYBACK_PREBUFFER_MIN_MS) {
+        const uint32_t next = sPrebufferTargetMs - PLAYBACK_PREBUFFER_DECAY_MS;
+        sPrebufferTargetMs = next < PLAYBACK_PREBUFFER_MIN_MS
+                                 ? PLAYBACK_PREBUFFER_MIN_MS
+                                 : next;
+    }
+    sUnderrunThisTurn = false;
+}
+
+bool endTurnIfDone() {
     if (gConv.load() != CONV_SPEAKING || !gTurnComplete.load()) {
-        return;
+        return false;
     }
     if (xStreamBufferIsEmpty(gPcmOut) != pdTRUE) {
-        return;
+        return false;
     }
 
     // A voice stop waits until Gemini's reply has finished playing, then
@@ -41,7 +70,7 @@ void endTurnIfDone() {
         gFlushPlayback.store(false);
         gTurnComplete.store(false);
         gConv.store(CONV_PAUSED);
-        return;
+        return true;
     }
 
     // Give the amplifier's DMA and the room a short tail before reopening the
@@ -53,7 +82,9 @@ void endTurnIfDone() {
         gTurnComplete.store(false);
         gLastVoiceMs.store(millis());
         gLastConversationMs.store(millis());
+        return true;
     }
+    return false;
 }
 
 void speakerTask(void*) {
@@ -77,6 +108,7 @@ void speakerTask(void*) {
             haveOddByte = false;
             primed = false;
             primeStart = 0;
+            sUnderrunThisTurn = false;
             while (sSuspendRequested.load()) {
                 if (gFlushPlayback.exchange(false)) {
                     drainPcmOut();
@@ -92,12 +124,14 @@ void speakerTask(void*) {
             haveOddByte = false;
             primed = false;
             primeStart = 0;
+            sUnderrunThisTurn = false;
         }
 
         if (!primed) {
             const size_t have = xStreamBufferBytesAvailable(gPcmOut);
+            const size_t target = prebufferTargetBytes();
 
-            if (have >= PLAYBACK_PREBUFFER_BYTES) {
+            if (have >= target) {
                 primed = true;
             } else if (have > 0) {
                 if (primeStart == 0) {
@@ -112,10 +146,18 @@ void speakerTask(void*) {
             }
 
             if (!primed) {
-                endTurnIfDone();
+                if (endTurnIfDone()) {
+                    adaptPrebuffer(sUnderrunThisTurn);
+                }
                 vTaskDelay(pdMS_TO_TICKS(have > 0 ? 5 : 20));
                 continue;
             }
+#if NET_DEBUG
+            Serial.printf("[spk] start target=%ums have=%ums ring=%uKB\n",
+                          (unsigned)sPrebufferTargetMs,
+                          (unsigned)(have / (SPK_SAMPLE_RATE * 2 / 1000)),
+                          (unsigned)(gPcmStreamBytes / 1024));
+#endif
         }
 
         size_t off = 0;
@@ -151,12 +193,24 @@ void speakerTask(void*) {
             haveOddByte = true;
         }
 
-        primed = false;
-        primeStart = 0;
-        if (!gTurnComplete.load() && gConv.load() == CONV_SPEAKING) {
+        // Keep the turn primed. A short gap should be a brief hardware
+        // underrun, not a full restart of the prebuffer in mid-sentence.
+        if (!gTurnComplete.load() && gConv.load() == CONV_SPEAKING &&
+            !sUnderrunThisTurn) {
+            sUnderrunThisTurn = true;
             gUnderruns.fetch_add(1);
         }
-        endTurnIfDone();
+        if (endTurnIfDone()) {
+            const bool underran = sUnderrunThisTurn;
+            adaptPrebuffer(underran);
+            primed = false;
+            primeStart = 0;
+#if NET_DEBUG
+            Serial.printf("[spk] turn end target=%ums underrun=%d\n",
+                          (unsigned)sPrebufferTargetMs, underran ? 1 : 0);
+#endif
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
 

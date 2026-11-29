@@ -11,6 +11,7 @@
 #include "alarm_store.h"
 #include "alarm_types.h"
 #include "config.h"
+#include "sort_order.h"
 #include "text_match.h"
 
 namespace {
@@ -372,15 +373,8 @@ bool alarmList(char* result, size_t resultLen, bool countOnly) {
     for (uint8_t i = 0; i < sCount; ++i) {
         order[i] = i;
     }
-    for (uint8_t i = 1; i < sCount; ++i) {
-        const uint8_t key = order[i];
-        int8_t j = (int8_t)i - 1;
-        while (j >= 0 && sAlarms[order[j]].epoch > sAlarms[key].epoch) {
-            order[j + 1] = order[j];
-            --j;
-        }
-        order[j + 1] = key;
-    }
+    sortOrderByEpoch(order, sCount,
+                     [](uint8_t i) { return sAlarms[i].epoch; });
 
     size_t used = (size_t)snprintf(result, resultLen, "Có %u báo thức:\n",
                                    (unsigned)sCount);
@@ -416,15 +410,8 @@ void alarmFormatScreen(char* out, size_t len, int maxLines) {
     for (uint8_t i = 0; i < sCount; ++i) {
         order[i] = i;
     }
-    for (uint8_t i = 1; i < sCount; ++i) {
-        const uint8_t key = order[i];
-        int8_t j = (int8_t)i - 1;
-        while (j >= 0 && sAlarms[order[j]].epoch > sAlarms[key].epoch) {
-            order[j + 1] = order[j];
-            --j;
-        }
-        order[j + 1] = key;
-    }
+    sortOrderByEpoch(order, sCount,
+                     [](uint8_t i) { return sAlarms[i].epoch; });
 
     size_t used = (size_t)snprintf(out, len, "Báo thức\n");
     int shown = 0;

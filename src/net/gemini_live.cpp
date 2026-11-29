@@ -273,7 +273,9 @@ static void parseControl(const uint8_t* buf, size_t len) {
     JsonVariant toolCall = doc["toolCall"];
     if (!toolCall.isNull()) {
         // Large enough for a ten-alarm list. Static keeps the net task stack
-        // unchanged; parseControl only runs on that one task.
+        // unchanged; parseControl only runs on that one task. Each response is
+        // serialized and sent before the next iteration, so reusing the buffers
+        // across calls in the same message is safe.
         static char result[1024];
         static char out[1408];
         JsonArray calls = toolCall["functionCalls"];
@@ -440,6 +442,12 @@ static bool appendJsonEscaped(char* dst, size_t cap, size_t* used,
     if (text == nullptr) {
         text = "";
     }
+    // Keep the destination reusable even on failure.
+    auto terminate = [&]() {
+        if (cap > 0) {
+            dst[*used < cap ? *used : cap - 1] = '\0';
+        }
+    };
     for (const unsigned char* p = (const unsigned char*)text; *p != '\0';
          ++p) {
         const char* escaped = nullptr;
@@ -458,6 +466,7 @@ static bool appendJsonEscaped(char* dst, size_t cap, size_t* used,
                     escaped = unicode;
                 } else {
                     if (*used + 1 >= cap) {
+                        terminate();
                         return false;
                     }
                     dst[(*used)++] = (char)*p;
@@ -467,6 +476,7 @@ static bool appendJsonEscaped(char* dst, size_t cap, size_t* used,
         if (escaped != nullptr) {
             const size_t n = strlen(escaped);
             if (*used + n >= cap) {
+                terminate();
                 return false;
             }
             memcpy(dst + *used, escaped, n);
@@ -474,6 +484,7 @@ static bool appendJsonEscaped(char* dst, size_t cap, size_t* used,
         }
     }
     if (*used >= cap) {
+        terminate();
         return false;
     }
     dst[*used] = '\0';

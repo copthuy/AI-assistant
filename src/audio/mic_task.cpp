@@ -83,6 +83,12 @@ void micTask(void*) {
         audioApplyGain(pcm, MIC_CHUNK_SAMPLES, MIC_GAIN_FACTOR);
 
         const float rms = audioRms(pcm, MIC_CHUNK_SAMPLES);
+#if NET_DEBUG
+        static uint32_t micLogs = 0;
+        if ((micLogs++ % 10) == 0) {
+            Serial.printf("[mic] rms=%u\n", (unsigned)rms);
+        }
+#endif
         if (rms >= VOICE_RMS_THRESHOLD) {
             if (voiceHits < 2) {
                 ++voiceHits;

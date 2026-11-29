@@ -4,7 +4,7 @@
 **ESP32-S3 Super Mini** — không cần server trung gian. Thiết bị kết nối thẳng
 với **Google Gemini Live** qua WebSocket, thu âm từ INMP441, phát âm thanh
 24 kHz qua MAX98357A và hiển thị đồng hồ, thời tiết,
-[RoboEyes](https://github.com/FluxGarage/RoboEyes), lịch dương/lịch
+RoboEyes, lịch dương/lịch
 âm trên màn hình SSD1306 128×64.
 
 Hỏi đáp, đặt báo thức, lịch hẹn/sự kiện, nghe radio VOV, phát podcast tiếng
@@ -26,7 +26,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.23 MB trên phân vùng app 3 MB (41.0 %) |
+| Flash | ~1.23 MB trên phân vùng app 3 MB (41.1 %) |
 | RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
@@ -41,7 +41,7 @@ Bản build tham chiếu hiện tại:
 - Đồng hồ 12/24 giờ (mặc định 12 giờ, hiện SA/CH), lưu lựa chọn vào NVS.
 - Chọn phiên bản Gemini 3.1/3.8 bằng giọng nói (mặc định 3.1), lưu NVS.
 - **Trò chuyện trực tiếp với Gemini:** hỏi đáp bằng giọng nói theo thời gian thực, không qua server trung gian.
-- [RoboEyes](https://github.com/FluxGarage/RoboEyes) khi rảnh; giao diện tiếng Việt có dấu.
+- RoboEyes khi rảnh; giao diện tiếng Việt có dấu.
 - Dừng trợ lý bằng giọng nói: **“dừng”**, **“kết thúc”**, **“tạm biệt”**, **“stop”**, …
 - Báo thức/nhắc nhở: nhiều lịch, lặp theo thứ, trừ ngày, lưu NVS.
 - Lịch hẹn/sự kiện một lần: nhắc trước 60 phút và đúng giờ, lưu lại câu nhắc
@@ -456,6 +456,24 @@ Nếu bootloader bị hỏng, ghi thêm các file trong
 - Thử tăng âm lượng bằng giọng nói hoặc kiểm tra `volume` trong NVS.
 - Radio/podcast dùng chung I2S1; nhấn GP1 để dừng radio trước khi dùng Gemini.
 
+### Âm thanh trả lời bị ngắt quãng
+
+- Firmware dùng ring PCM PSRAM 768 KB và prebuffer thích nghi 500–2000 ms:
+  prebuffer tự tăng sau lượt bị hụt frame và giảm sau lượt phát sạch.
+- Wi-Fi yếu là nguyên nhân phổ biến. Kiểm tra icon tín hiệu hoặc bật
+  `NET_DEBUG 1` để xem RSSI; đưa thiết bị lại gần router.
+- Nếu vẫn còn hụt, tăng `PLAYBACK_PREBUFFER_MAX_MS` trong `src/config.h`
+  (ví dụ 3000) và nạp lại. Nếu mạng tốt nhưng muốn trợ lý trả lời sớm hơn,
+  giảm `PLAYBACK_PREBUFFER_MIN_MS`.
+
+### Gemini không nghe rõ giọng nói
+
+- Firmware đã tăng gain micro lên 4.0 (+6 dB) và có soft-limiter. Nếu vẫn chưa
+  đủ nhạy, tăng `MIC_GAIN_FACTOR` trong `src/config.h` (ví dụ 5.0) và nạp lại.
+- Nếu giọng bị rè khi nói lớn, giảm `MIC_GAIN_FACTOR` hoặc giữ khoảng cách
+  micro xa miệng hơn.
+- Kiểm tra `L/R` của INMP441 nối GND và micro không bị che bởi vỏ hộp.
+
 ### Radio không phát
 
 - Radio cần Wi-Fi; kiểm tra kết nối mạng.
@@ -502,7 +520,7 @@ trong NVS. Danh sách đầy đủ các hạn chế:
 - `ArduinoJson`: MIT.
 - Thuật toán lịch âm tham khảo từ [copthuy/amlich](https://github.com/copthuy/amlich)
   (dựa trên nghiên cứu của Hồ Ngọc Đức).
-- RoboEyes: [FluxGarage](https://github.com/FluxGarage/RoboEyes), GPL-3.0.
+- RoboEyes v1.1.2: [FluxGarage](https://github.com/FluxGarage/RoboEyes), GPL-3.0 (lấy qua `lib_deps`, patch khi build).
 - Icon thời tiết/trạng thái được tạo và chuyển đổi trong `tools/` và `docs/`.
 
 Nếu bạn dùng lại dự án, hãy giữ ghi công cho các thư viện và tác giả gốc.
