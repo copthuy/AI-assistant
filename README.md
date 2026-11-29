@@ -531,7 +531,7 @@ trong NVS. Danh sách đầy đủ các hạn chế:
 - [`ArduinoJson`](https://github.com/bblanchon/ArduinoJson): MIT.
 - Thuật toán lịch âm tham khảo từ [copthuy/amlich](https://github.com/copthuy/amlich)
   (dựa trên nghiên cứu của Hồ Ngọc Đức).
-- RoboEyes v1.1.2: [FluxGarage](https://github.com/FluxGarage/RoboEyes), GPL-3.0 (lấy qua `lib_deps`, patch khi build).
+- [`RoboEyes v1.1.2`](https://github.com/FluxGarage/RoboEyes), GPL-3.0 (lấy qua `lib_deps`, patch khi build).
 - Icon thời tiết/trạng thái được tạo và chuyển đổi trong `tools/` và `docs/`.
 
 Nếu bạn dùng lại dự án, hãy giữ ghi công cho các thư viện và tác giả gốc.
