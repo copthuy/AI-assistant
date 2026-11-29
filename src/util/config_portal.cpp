@@ -1,7 +1,6 @@
 #include "config_portal.h"
 
 #include "credentials.h"
-#include "timezone.h"
 
 #include <DNSServer.h>
 #include <WebServer.h>
@@ -32,8 +31,6 @@ static String htmlEscape(const String& in) {
 static String setupPage(const String& error = "") {
     String currentSsid = htmlEscape(credentialsWifiSsid());
     const bool hasKey = credentialsHaveApiKey();
-    const String tzOptions = timezoneOptionsHtml(credentialsTimezone());
-    const bool hasSavedTz = credentialsHasTimezone();
 
     String page = R"HTML(<!doctype html>
 <html lang="vi"><head>
@@ -61,15 +58,14 @@ code{color:#b45309;background:#fef3c7;padding:1px 5px;border-radius:4px;font-siz
 small{color:#64748b;font-size:.75rem}
 </style></head><body><main>
 <h1>Cấu hình Gemini ESP32</h1>
-<p>Chọn Wi-Fi 2.4 GHz từ danh sách hoặc nhập tên mạng. Thông tin được lưu trong NVS trên ESP32.</p>
+<p>Chọn Wi-Fi 2.4 GHz từ danh sách. Thông tin được lưu trong NVS trên ESP32.</p>
 %ERROR%
 <form method="post" action="/save">
-<label for="ssid">WiFi SSID</label>
+<label for="ssid">Mạng Wi-Fi</label>
 <div class="row">
-  <div><input id="ssid" name="ssid" list="wifiList" value="%SSID%" autocomplete="off" required></div>
+  <div><select id="ssid" name="ssid" data-saved="%SSID%" required><option value="">Đang quét mạng Wi-Fi...</option></select></div>
   <button class="secondary" type="button" onclick="scanWifi()">Quét lại</button>
 </div>
-<datalist id="wifiList"></datalist>
 <small id="scanState">Đang quét mạng Wi-Fi...</small>
 
 <label for="pass">WiFi password</label>
@@ -80,53 +76,76 @@ small{color:#64748b;font-size:.75rem}
 <input id="key" name="key" type="password" placeholder="%KEYHINT%" autocomplete="off">
 <small>Để trống để giữ API key đã lưu.</small>
 
-<label for="tz">Múi giờ</label>
-<select id="tz" name="tz" data-saved="%TZSAVED%">
-%TZOPTIONS%
-</select>
-<small>Tự chọn theo múi giờ của trình duyệt nếu chưa lưu.</small>
-
 <button type="submit">Lưu và khởi động lại</button>
 </form>
-<form method="post" action="/erase" onsubmit="return confirm('Xóa toàn bộ Wi-Fi, API key và múi giờ đã lưu?');">
+<form method="post" action="/erase" onsubmit="return confirm('Xóa toàn bộ Wi-Fi và API key đã lưu?');">
 <button class="secondary danger" type="submit">Xóa toàn bộ cấu hình</button>
 </form>
 <div class="note">
-<p><strong>AP:</strong> <code>Gemini-Setup</code><br><strong>Mật khẩu AP:</strong> <code>gemini1234</code><br><strong>Địa chỉ:</strong> <code>http://192.168.4.1/</code></p>
+<p><strong>AP:</strong> <code>Gemini-Setup</code> (mạng mở, không mật khẩu)<br><strong>Địa chỉ:</strong> <code>http://192.168.4.1/</code></p>
 <p>API key được lưu dạng văn bản trong NVS. Không dùng thiết bị này cho môi trường không tin cậy.</p>
 </div>
 </main>
 <script>
+const ssidSelect=document.getElementById('ssid');
+const scanState=document.getElementById('scanState');
+const savedSsid=(ssidSelect.dataset.saved||'').trim();
+
+function resetSelect(text){
+  ssidSelect.innerHTML='';
+  const opt=document.createElement('option');
+  opt.value='';
+  opt.textContent=text;
+  ssidSelect.appendChild(opt);
+}
+
+function addOption(name,label){
+  const opt=document.createElement('option');
+  opt.value=name;
+  opt.textContent=label;
+  if(name===savedSsid) opt.selected=true;
+  ssidSelect.appendChild(opt);
+}
+
+function showSavedOnly(){
+  resetSelect('Không tìm thấy mạng');
+  if(savedSsid) addOption(savedSsid,savedSsid+' (đã lưu)');
+}
+
 async function scanWifi(){
-  const list=document.getElementById('wifiList');
-  const state=document.getElementById('scanState');
-  state.textContent='Đang quét mạng Wi-Fi...';
-  list.innerHTML='';
+  resetSelect('Đang quét mạng Wi-Fi...');
+  scanState.textContent='Đang quét mạng Wi-Fi...';
   try{
     const r=await fetch('/scan',{cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
     const data=await r.json();
-    if(!Array.isArray(data)||data.length===0){state.textContent='Không tìm thấy mạng. Bạn vẫn có thể nhập SSID thủ công.';return;}
-    data.sort((a,b)=>(b.rssi||-999)-(a.rssi||-999));
+    if(!Array.isArray(data)) throw new Error('bad response');
+    // Merge duplicate SSIDs (mesh / multiple APs) keeping the strongest signal.
+    const best=new Map();
     for(const ap of data){
-      if(!ap.ssid) continue;
-      const opt=document.createElement('option');
-      opt.value=ap.ssid;
-      opt.textContent=ap.ssid+' ('+(ap.rssi||0)+' dBm)';
-      list.appendChild(opt);
+      if(!ap||!ap.ssid) continue;
+      const rssi=ap.rssi||-127;
+      if(!best.has(ap.ssid)||rssi>best.get(ap.ssid)) best.set(ap.ssid,rssi);
     }
-    state.textContent='Tìm thấy '+data.length+' mạng. Chọn từ danh sách hoặc nhập thủ công.';
-  }catch(e){state.textContent='Không quét được Wi-Fi. Bạn vẫn có thể nhập SSID thủ công.';}
-}
-const tzSelect=document.getElementById('tz');
-if(tzSelect && tzSelect.dataset.saved!=='1'){
-  try{
-    const browserTz=Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if(browserTz){
-      for(const opt of tzSelect.options){
-        if(opt.value===browserTz){tzSelect.value=browserTz;break;}
-      }
+    if(best.size===0){
+      showSavedOnly();
+      scanState.textContent='Không tìm thấy mạng. Thử bấm Quét lại.';
+      return;
     }
-  }catch(e){}
+    resetSelect('Chọn mạng Wi-Fi...');
+    const names=Array.from(best.keys()).sort((a,b)=>best.get(b)-best.get(a));
+    let foundSaved=false;
+    for(const name of names){
+      addOption(name,name+' ('+best.get(name)+' dBm)');
+      if(name===savedSsid) foundSaved=true;
+    }
+    // Keep the current network selectable even if it is hidden or out of range.
+    if(savedSsid&&!foundSaved) addOption(savedSsid,savedSsid+' (đã lưu)');
+    scanState.textContent='Tìm thấy '+names.length+' mạng.';
+  }catch(e){
+    showSavedOnly();
+    scanState.textContent='Không quét được Wi-Fi. Thử bấm Quét lại.';
+  }
 }
 scanWifi();
 </script>
@@ -134,8 +153,6 @@ scanWifi();
 
     page.replace("%SSID%", currentSsid);
     page.replace("%KEYHINT%", hasKey ? "Đã lưu key - nhập key mới để thay đổi" : "AIza...");
-    page.replace("%TZOPTIONS%", tzOptions);
-    page.replace("%TZSAVED%", hasSavedTz ? "1" : "0");
     page.replace("%ERROR%", error.length() ? "<div class=\"err\">" + error + "</div>" : "");
     return page;
 }
@@ -174,17 +191,13 @@ static void handleSave() {
     String ssid = server.arg("ssid");
     String password = server.arg("pass");
     String key = server.arg("key");
-    String tz = server.arg("tz");
+    const String tz = credentialsTimezone();
     ssid.trim();
     key.trim();
-    tz.trim();
     if (password.length() == 0 && ssid == credentialsWifiSsid()) {
-        // Keep the existing Wi-Fi password when only the timezone/API key is
-        // being changed. A changed SSID requires the new password.
+        // Keep the existing Wi-Fi password when only the API key is being
+        // changed. A changed SSID requires the new password.
         password = credentialsWifiPassword();
-    }
-    if (tz.length() == 0) {
-        tz = credentialsTimezone();
     }
     if (key.length() == 0) {
         key = credentialsGeminiApiKey();
@@ -245,7 +258,9 @@ bool configPortalBegin() {
 
     // AP_STA keeps the AP alive while scanNetworks() runs for the setup page.
     WiFi.mode(WIFI_AP_STA);
-    const bool ok = WiFi.softAP(CONFIG_PORTAL_SSID, CONFIG_PORTAL_PASSWORD);
+    const char* apPassword =
+        CONFIG_PORTAL_PASSWORD[0] != '\0' ? CONFIG_PORTAL_PASSWORD : nullptr;
+    const bool ok = WiFi.softAP(CONFIG_PORTAL_SSID, apPassword);
     if (!ok) {
         return false;
     }

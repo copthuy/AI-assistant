@@ -44,6 +44,8 @@ public:
     void ClearCountdown();
     bool ShowLunarCalendar(uint32_t hold_ms);
     bool ShowLunarCalendarFor(int year, int month, int day, uint32_t hold_ms);
+    // Setup-portal screen: 64x64 QR code (left) + AP hints (right).
+    void ShowPortalQr(bool openNetwork);
     bool DismissAppScreen();
     bool IsAppScreenActive();
     bool SetEmotion(const char* emotion);
@@ -60,6 +62,7 @@ private:
         Lunar,
         Events,
         Countdown,
+        Portal,
     };
 
     void StartTask();
@@ -79,6 +82,7 @@ private:
     void DrawLunarCalendar();
     void DrawEventList();
     void DrawCountdown();
+    void DrawPortalQr();
     void DrawWrappedText(const char* text);
     void DrawRadioStatus();
     void DrawPodcastStatus();
@@ -118,6 +122,8 @@ private:
     bool text_dirty_ = false;
     bool radio_active_ = false;
     bool podcast_active_ = false;
+    bool portal_open_ = true;
+    bool portal_drawn_ = false;
     std::unique_ptr<RoboEyesImpl> impl_;
 };
 

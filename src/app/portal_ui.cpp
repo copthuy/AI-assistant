@@ -10,11 +10,7 @@
 #include "roboeyes_display.h"
 
 void runConfigPortal(RoboEyesDisplay& display, Gp1Button& button) {
-    char msg[256];
-    snprintf(msg, sizeof(msg),
-             "Cấu hình WiFi\nAP: %s\nMật khẩu: %s\n%s",
-             CONFIG_PORTAL_SSID, CONFIG_PORTAL_PASSWORD, CONFIG_PORTAL_URL);
-    display.ShowText(msg, 600000);
+    display.ShowPortalQr(CONFIG_PORTAL_PASSWORD[0] == '\0');
 
     if (!configPortalBegin()) {
         display.ShowText("Không tạo được AP cấu hình", 600000);

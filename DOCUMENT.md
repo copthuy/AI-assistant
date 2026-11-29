@@ -32,7 +32,7 @@ Bản build tham chiếu hiện tại:
 | Tài nguyên | Sử dụng |
 |---|---:|
 | Flash | ~1.23 MB trên phân vùng app 3 MB (41.1 %) |
-| RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
+| RAM nội bộ | ~74 KB trên 320 KB (23.3 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
 
@@ -211,7 +211,7 @@ Gemini ──WSS──> net_task ──base64 decode──> gPcmOut ──> spea
 2. Nạp thông tin đăng nhập từ NVS.
 3. Mở portal cấu hình nếu thiếu thông tin hoặc được yêu cầu.
 4. Khởi tạo âm lượng, sleep manager, âm thanh, buffer dùng chung.
-5. Cấu hình múi giờ/SNTP, nạp báo thức và sự kiện, bắt mục đã đánh thức board.
+5. Áp dụng múi giờ/SNTP, nạp báo thức và sự kiện, bắt mục đã đánh thức board.
 6. Kết nối Wi-Fi có timeout; mở portal nếu thất bại.
 7. Chờ NTP, đồng bộ lại báo thức tuần, bắt báo thức/sự kiện đến hạn.
 8. Khởi tạo Gemini, thời tiết, radio, loa, micro, event audio, countdown và các
@@ -398,7 +398,7 @@ Không cần sửa mã WebSocket hay giao thức.
 | `app_state.*` | Atomic dùng chung, luồng PCM, queue TX, cấp phát PSRAM |
 | `button.*` | Chống dội 30 ms, sự kiện nhấn ngắn/dài GP1 |
 | `battery.*` | ADC GP2, chia áp, ước lượng phần trăm/đang sạc |
-| `portal_ui.*` | Vòng lặp portal cấu hình dạng blocking |
+| `portal_ui.*` | Vòng lặp portal blocking; hiện màn hình QR + hướng dẫn kết nối |
 | `power.*` | Deep sleep và nguồn đánh thức |
 | `alarm_types.h` | Bản ghi `Alarm` và hằng số |
 | `alarm_store.*` | Lưu/nạp NVS và migrate dữ liệu cũ |
@@ -538,11 +538,14 @@ thuộc Arduino.
 | `roboeyes_display_impl.h` | `RoboEyesImpl` riêng dùng trong một TU |
 | `roboeyes_display_calendar.cc` | Màn hình lịch tháng dương + âm lịch |
 | `icons.h` | Bitmap pin, báo thức, kết nối, mức tín hiệu Wi-Fi |
+| `portal_qr.h` | Ảnh QR 64×64 dựng sẵn cho màn hình portal |
 | `weather_icons.h` | Icon thời tiết 24×24 được tạo tự động |
 | `fonts/` | Font LVGL được tạo tự động |
 
 Các chế độ hiển thị: `Clock`, `Eyes`, `Text`, `Calendar`, `Lunar`, `Events`,
-`Countdown`.
+`Countdown`, `Portal`.
+Panel được khởi tạo với `0xD5 = 0xF0` (oscillator cao nhất) để giảm nháy khi
+hiển thị nhiều điểm trắng, và màn hình `Portal` chỉ vẽ một lần cho mỗi lần mở.
 Màn hình lịch/danh sách nhắc nhở mở bằng giọng nói tự đóng sau
 `APP_SCREEN_HOLD_MS` (60 s).
 
@@ -564,7 +567,7 @@ Bố cục icon trên màn hình đồng hồ:
 | Module | Trách nhiệm |
 |---|---|
 | `credentials.*` | Wi-Fi/API key/múi giờ trong NVS, cờ portal |
-| `config_portal.*` | Soft-AP, DNS captive, form web |
+| `config_portal.*` | Soft-AP mở, DNS captive, form web + dropdown Wi-Fi |
 | `timezone.*` | Bảng nhỏ IANA → POSIX TZ |
 | `text_match.*` | So khớp cụm lệnh nguyên cụm |
 | `sort_order.h` | Sắp xếp index báo thức/sự kiện theo epoch |
@@ -575,7 +578,7 @@ Bố cục icon trên màn hình đồng hồ:
 |---|---|
 | `src/config.h` | Sơ đồ chân, buffer, thời gian, preamp radio, tham số |
 | `src/system_prompt.h` | System instruction cho Gemini |
-| `platformio.ini` | `lib_deps` cho RoboEyesv1.1.2 (GPL-3.0) |
+| `platformio.ini` | Board, `lib_deps` và `extra_scripts` của PlatformIO |
 | `include/secrets.example.h` | Mẫu thông tin đăng nhập cục bộ |
 | `include/secrets.h` | Thông tin đăng nhập cục bộ, đã gitignore |
 
@@ -602,13 +605,30 @@ Thông tin trong `include/secrets.h` chỉ là giá trị mặc định cho lầ
 
 ## 9. Portal cấu hình
 
-`src/util/config_portal.cpp` mở một soft AP, quét các mạng 2.4 GHz xung quanh,
-lưu SSID/mật khẩu/API key/múi giờ vào NVS rồi khởi động lại thiết bị. Giữ GP1
-khoảng 3 giây trong portal sẽ khởi động lại sớm nếu thông tin đã đầy đủ. Nếu
-không truy cập được mạng đã lưu, portal tự mở khi khởi động.
+`src/util/config_portal.cpp` mở soft-AP **`Gemini-Setup`** dạng mở (không mật
+khẩu) ở chế độ `WIFI_AP_STA` để vừa phát AP vừa quét được Wi-Fi 2.4 GHz. DNS
+captive trả mọi tên miền về `192.168.4.1`; các đường dẫn không khớp bị chuyển
+hướng 302 về trang cấu hình.
 
-Các bước, tên AP và mật khẩu dành cho người dùng: xem mục “Cấu hình lần đầu”
-trong README.
+Trang `/` gồm:
+
+- Dropdown Wi-Fi lấy từ `/scan` (JSON `ssid` + `rssi`), gộp SSID trùng và sắp
+  theo tín hiệu. Không có ô nhập SSID thủ công; mạng đang lưu vẫn được thêm vào
+  cuối danh sách để có thể giữ lại khi mạng bị ẩn.
+- Mật khẩu Wi-Fi và Gemini API key; để trống mật khẩu sẽ giữ mật khẩu cũ nếu
+  SSID không đổi.
+- Không còn lựa chọn múi giờ. Múi giờ trong NVS (mặc định
+  `Asia/Ho_Chi_Minh`) được giữ nguyên khi lưu.
+- `/erase` xoá Wi-Fi/API key rồi khởi động lại vào portal.
+
+`src/app/portal_ui.cpp` hiển thị màn hình `Mode::Portal`: ảnh QR 64×64 (bitmap
+dựng sẵn trong `src/ui/portal_qr.h`, payload `HTTP://192.168.4.1/`, không dùng
+thư viện QR lúc chạy) ở bên trái và hướng dẫn `Gemini-Setup` / `Wi-Fi mở` /
+`Quét QR` ở bên phải. Giữ GP1 khoảng 3 giây trong portal sẽ khởi động lại sớm
+nếu thông tin đã đầy đủ. Nếu không truy cập được mạng đã lưu, portal tự mở khi
+khởi động.
+
+Các bước dành cho người dùng: xem mục “Cấu hình lần đầu” trong README.
 
 ---
 

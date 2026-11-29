@@ -61,7 +61,10 @@ void InitPanel() {
     ResetPanel();
 
     WriteCommand(0xAE);  // display off
-    uint8_t clock_div = 0x80;
+    // Max oscillator frequency (0xF0) gives the highest frame rate and avoids
+    // the visible flicker/banding that the default 0x80 shows on bright
+    // screens (large QR blocks especially).
+    uint8_t clock_div = 0xF0;
     WriteCommand(0xD5, &clock_div, 1);
     uint8_t multiplex = 0x3F;
     WriteCommand(0xA8, &multiplex, 1);

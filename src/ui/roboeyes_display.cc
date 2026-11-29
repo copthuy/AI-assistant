@@ -15,6 +15,7 @@
 #include "display_text.h"
 #include "icons.h"
 #include "lunar_calendar.h"
+#include "portal_qr.h"
 #include "roboeyes_display_impl.h"
 #include "weather_icons.h"
 
@@ -275,6 +276,19 @@ bool RoboEyesDisplay::ShowLunarCalendarFor(int year, int month, int day,
     return true;
 }
 
+void RoboEyesDisplay::ShowPortalQr(bool openNetwork) {
+    if (!Lock(1000)) {
+        return;
+    }
+    portal_open_ = openNetwork;
+    portal_drawn_ = false;
+    mode_ = Mode::Portal;
+    app_until_ms_ = 0;
+    last_clock_ms_ = 0;
+    text_dirty_ = false;
+    Unlock();
+}
+
 bool RoboEyesDisplay::DismissAppScreen() {
     if (!Lock(1000)) {
         return false;
@@ -341,6 +355,8 @@ void RoboEyesDisplay::SetPowerSaveMode(bool on) {
             DrawEventList();
         } else if (mode_ == Mode::Countdown) {
             DrawCountdown();
+        } else if (mode_ == Mode::Portal) {
+            DrawPortalQr();
         } else if (mode_ == Mode::Eyes) {
             impl_->eyes.update();
         } else {
@@ -470,6 +486,28 @@ void RoboEyesDisplay::DrawCountdown() {
     }
 
     impl_->canvas.display();
+}
+
+void RoboEyesDisplay::DrawPortalQr() {
+    impl_->canvas.clearDisplay();
+
+    // 64x64 QR tile on the left. White background with dark modules is the
+    // polarity phone cameras expect (the rest of the OLED stays black).
+    constexpr int kQrBox = kPortalQrSize;
+    impl_->canvas.fillRect(0, 0, kQrBox, kQrBox, 1);
+    impl_->canvas.drawBitmap(0, 0, kPortalQrBitmap, kPortalQrSize,
+                             kPortalQrSize, 0);
+
+    // AP hints on the right (62 px wide, four lines at the UI font height).
+    const int tx = kQrBox + 2;
+    const int line = UI_FONT.line_height;
+    DrawTextAt(impl_->canvas, "Gemini-", tx, 0);
+    DrawTextAt(impl_->canvas, "Setup", tx, line);
+    DrawTextAt(impl_->canvas, portal_open_ ? "Wi-Fi mở" : "Wi-Fi", tx, line * 2);
+    DrawTextAt(impl_->canvas, "Quét QR", tx, line * 3);
+
+    impl_->canvas.display();
+    portal_drawn_ = true;
 }
 
 void RoboEyesDisplay::DrawWeather() {
@@ -643,6 +681,12 @@ void RoboEyesDisplay::TaskLoop() {
                     if (last_clock_ms_ == 0 ||
                         millis() - last_clock_ms_ >= 1000) {
                         DrawCountdown();
+                        last_clock_ms_ = millis();
+                    }
+                    break;
+                case Mode::Portal:
+                    if (!portal_drawn_) {
+                        DrawPortalQr();
                         last_clock_ms_ = millis();
                     }
                     break;

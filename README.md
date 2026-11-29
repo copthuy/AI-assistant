@@ -27,7 +27,7 @@ Bản build tham chiếu hiện tại:
 | Tài nguyên | Sử dụng |
 |---|---:|
 | Flash | ~1.23 MB trên phân vùng app 3 MB (41.1 %) |
-| RAM nội bộ | ~74 KB trên 320 KB (23.2 %) |
+| RAM nội bộ | ~74 KB trên 320 KB (23.3 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
 
@@ -53,7 +53,8 @@ Bản build tham chiếu hiện tại:
 - Radio Internet: VOV Giao Thông TP.HCM/Hà Nội, VOV1, VOV2, VOV3, VOH FM 99.9.
 - Podcast tiếng Việt: tìm và phát tập mới nhất theo chủ đề, có tập tiếp/trước.
 - Lịch dương và lịch âm; xem lịch âm cho một ngày bất kỳ.
-- Portal cấu hình Wi-Fi ngay trên thiết bị, có chọn múi giờ.
+- Portal cấu hình Wi-Fi ngay trên thiết bị: AP mở, mã QR trên màn hình và
+  dropdown chọn mạng từ danh sách quét được.
 - Tự động tắt micro sau 2 phút không hội thoại; phiên Gemini vẫn giữ ấm.
 - Hẹn giờ ngủ: **“đặt chế độ nghỉ sau 30 phút”**; hết giờ tự vào deep sleep.
 - Tắt máy bằng giọng nói: **“đi ngủ”**, **“tắt máy”** - vào deep sleep ngay,
@@ -169,11 +170,16 @@ reset.
 
 Khi chưa có Wi-Fi/API key, hoặc giữ GP1 khoảng 3 giây:
 
-1. Kết nối Wi-Fi **`Gemini-Setup`**, mật khẩu **`gemini1234`**.
+1. Kết nối Wi-Fi **`Gemini-Setup`** (mạng mở, không mật khẩu). Màn hình hiển thị
+   mã QR của `http://192.168.4.1/`; quét mã để mở trang cấu hình.
 2. Mở `http://192.168.4.1/` nếu cổng captive không tự mở.
-3. Chọn mạng Wi-Fi 2.4 GHz, nhập mật khẩu và Gemini API key.
-4. Chọn múi giờ (mặc định `Asia/Ho_Chi_Minh`).
-5. Lưu; thiết bị khởi động lại và tự kết nối.
+3. Chọn mạng Wi-Fi 2.4 GHz từ danh sách quét được (mạng đang lưu vẫn hiện nếu bị
+   ẩn), nhập mật khẩu và Gemini API key.
+4. Lưu; thiết bị khởi động lại và tự kết nối.
+
+Portal chỉ dùng danh sách Wi-Fi quét được, không có ô nhập SSID thủ công và
+không chọn múi giờ. Múi giờ lấy mặc định `Asia/Ho_Chi_Minh` trong NVS; bấm
+**Quét lại** nếu danh sách chưa hiện mạng cần chọn.
 
 Nếu mạng đã lưu không truy cập được, portal sẽ tự mở ở lần khởi động sau.
 
@@ -199,7 +205,7 @@ sẽ được ưu tiên.
 |---|---|
 | Nhấn ngắn | Tạm dừng / tiếp tục trợ lý; đóng màn hình lịch; tắt radio/podcast |
 | Giữ ~3 giây | Mở portal cấu hình (giữ nguyên thông tin đã lưu) |
-| Giữ ~3 giây trong portal | Lưu và khởi động lại nếu cấu hình đã đầy đủ |
+| Giữ ~3 giây trong portal | Thoát và khởi động lại nếu cấu hình đã đầy đủ |
 
 Sau khi kết nối Gemini thành công (kể cả khi tiếp tục bằng GP1), thiết bị phát
 một chuông hai nốt.
@@ -496,7 +502,7 @@ Nếu bootloader bị hỏng, ghi thêm các file trong
 
 ### Lịch âm sai ngày
 
-- Kiểm tra múi giờ trong portal. Lịch âm dùng UTC+7.
+- Múi giờ mặc định `Asia/Ho_Chi_Minh` (lưu trong NVS). Lịch âm dùng UTC+7.
 - Lịch âm tính theo quy ước Việt Nam; có thể khác lịch Trung Quốc ở một số năm.
 
 ### Kiểm tra tình trạng thiết bị

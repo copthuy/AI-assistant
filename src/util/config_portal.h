@@ -7,7 +7,7 @@
 #include <Arduino.h>
 
 #define CONFIG_PORTAL_SSID     "Gemini-Setup"
-#define CONFIG_PORTAL_PASSWORD "gemini1234"
+#define CONFIG_PORTAL_PASSWORD ""  // empty = open network (no password)
 #define CONFIG_PORTAL_URL      "http://192.168.4.1/"
 
 bool configPortalBegin();

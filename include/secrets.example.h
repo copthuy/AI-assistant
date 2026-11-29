@@ -5,7 +5,7 @@
 // include/secrets.h is listed in .gitignore and must never be committed.
 
 // Optional first-boot Wi-Fi defaults. You can also configure Wi-Fi and the
-// Gemini key through the setup portal (Gemini-Setup / gemini1234).
+// Gemini key through the setup portal (Gemini-Setup, open network).
 #define WIFI_SSID     ""
 #define WIFI_PASSWORD ""
 
