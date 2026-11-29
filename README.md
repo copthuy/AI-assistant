@@ -529,9 +529,9 @@ trong NVS. Danh sách đầy đủ các hạn chế:
 - [`ESP32-audioI2S` 2.0.6](https://github.com/schreibfaul1/ESP32-audioI2S): GPL-3.0.
 - [`lvgl`](https://github.com/lvgl/lvgl): MIT.
 - [`ArduinoJson`](https://github.com/bblanchon/ArduinoJson): MIT.
-- Thuật toán lịch âm tham khảo từ [copthuy/amlich](https://github.com/copthuy/amlich)
-  (dựa trên nghiên cứu của Hồ Ngọc Đức).
 - [`RoboEyes v1.1.2`](https://github.com/FluxGarage/RoboEyes), GPL-3.0 (lấy qua `lib_deps`, patch khi build).
+- Thuật toán lịch âm tham khảo từ [`copthuy/amlich`](https://github.com/copthuy/amlich)
+  (dựa trên nghiên cứu của Hồ Ngọc Đức).
 - Icon thời tiết/trạng thái được tạo và chuyển đổi trong `tools/` và `docs/`.
 
 Nếu bạn dùng lại dự án, hãy giữ ghi công cho các thư viện và tác giả gốc.
