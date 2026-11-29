@@ -218,8 +218,8 @@ bool RoboEyesDisplay::ShowPodcastList(const char* const* items, size_t count,
     if (items == nullptr || count == 0 || !Lock(1000)) {
         return false;
     }
-    if (count > PODCAST_MAX_RESULTS) {
-        count = PODCAST_MAX_RESULTS;
+    if (count > PODCAST_PAGE_SIZE) {
+        count = PODCAST_PAGE_SIZE;
     }
     for (size_t i = 0; i < count; ++i) {
         const char* text = items[i] != nullptr ? items[i] : "";

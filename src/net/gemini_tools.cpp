@@ -142,7 +142,7 @@ const char kDeclPlayRadio[] =
 
 const char kDeclSearchPodcast[] =
     "{\"name\":\"search_podcast\","
-    "\"description\":\"Search Vietnamese podcasts about a topic and show up to 10 results on the device screen. Use when the user asks to open, find, or play a podcast about something. This does not start playback: after it returns, ask which result the user wants to hear and do not read the whole list aloud. Episodes longer than 90 minutes are skipped.\","
+    "\"description\":\"Search Vietnamese podcasts about a topic, cache up to 100 relevance-ranked episodes, and show the first 5 on the device screen. Use when the user asks to open, find, or play a podcast about something. This does not start playback: after it returns, ask which result the user wants to hear and do not read the whole list aloud.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
     "\"query\":{\"type\":\"STRING\",\"description\":\"Vietnamese topic to search for, e.g. 'công nghệ', 'tâm lý học', 'lịch sử Việt Nam'.\"}"
     "},\"required\":[\"query\"]}}";
@@ -154,6 +154,16 @@ const char kDeclSelectPodcast[] =
     "\"name\":{\"type\":\"STRING\",\"description\":\"Result name exactly as the user said it, for example 'Cà phê công nghệ' or 'VOV Khoa học Công nghệ'.\"},"
     "\"index\":{\"type\":\"INTEGER\",\"description\":\"1-based result number from the list. Use when the user says 'số 3', 'cái thứ hai', or 'kết quả đầu tiên'.\"}"
     "}}}";
+
+const char kDeclMorePodcasts[] =
+    "{\"name\":\"more_podcasts\","
+    "\"description\":\"Show the next 5 results from the currently cached podcast search. Use when the user says 'tìm tiếp', 'tiếp tục tìm thêm', 'xem thêm', 'còn kết quả nào không', or 'thêm kết quả'. This reads the saved result file and does not download again. Do not use it to search a new topic, and do not read the whole page aloud.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
+
+const char kDeclResumePodcast[] =
+    "{\"name\":\"resume_podcast\","
+    "\"description\":\"Reopen the most recently played podcast episode and resume near the saved position. Use for 'mở podcast đang nghe đó', 'mở podcast lần trước', 'nghe tiếp podcast', 'mở lại podcast vừa rồi'. Do not use search_podcast for these requests.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{}}}";
 
 const char kDeclNextPodcast[] =
     "{\"name\":\"next_podcast\","
@@ -283,6 +293,12 @@ bool handleGetStatus(JsonVariantConst, char* result, size_t resultLen) {
              (unsigned)(ESP.getFreeHeap() / 1024),
              (unsigned)(ESP.getFreePsram() / 1024), (unsigned)days,
              (unsigned)hours, (unsigned)minutes);
+    size_t used = strlen(result);
+    if (used + 1 < resultLen) {
+        char diag[128];
+        podcastDiagnostics(diag, sizeof(diag));
+        snprintf(result + used, resultLen - used, " %s", diag);
+    }
     return true;
 }
 
@@ -361,6 +377,14 @@ bool handlePlayRadio(JsonVariantConst args, char* result, size_t resultLen) {
 bool handleSearchPodcast(JsonVariantConst args, char* result,
                          size_t resultLen) {
     return podcastSearchFromTool(args, result, resultLen);
+}
+
+bool handleMorePodcasts(JsonVariantConst, char* result, size_t resultLen) {
+    return podcastMoreFromTool(result, resultLen);
+}
+
+bool handleResumePodcast(JsonVariantConst, char* result, size_t resultLen) {
+    return podcastResumeFromTool(result, resultLen);
 }
 
 bool handleSelectPodcast(JsonVariantConst args, char* result,
@@ -457,6 +481,8 @@ const ToolDef kTools[] = {
     {"cancel_event", kDeclCancelEvent, handleCancelEvent},
     {"play_radio", kDeclPlayRadio, handlePlayRadio},
     {"search_podcast", kDeclSearchPodcast, handleSearchPodcast},
+    {"more_podcasts", kDeclMorePodcasts, handleMorePodcasts},
+    {"resume_podcast", kDeclResumePodcast, handleResumePodcast},
     {"select_podcast", kDeclSelectPodcast, handleSelectPodcast},
     {"next_podcast", kDeclNextPodcast, handleNextPodcast},
     {"previous_podcast", kDeclPreviousPodcast, handlePreviousPodcast},

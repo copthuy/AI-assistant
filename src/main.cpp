@@ -22,6 +22,7 @@
 #include "gemini_settings.h"
 #include "mic_task.h"
 #include "net_task.h"
+#include "podcast.h"
 #include "portal_ui.h"
 #include "power.h"
 #include "radio.h"
@@ -97,6 +98,9 @@ void toggleAssistantPause() {
 // decides what to show next.
 void stopRadioWithUi() {
     if (radioIsPlaying()) {
+        if (radioIsPodcast()) {
+            podcastSaveProgress(radioPodcastPositionSeconds());
+        }
         radioStop();
     }
     gDisplay.SetRadio(false);
@@ -346,6 +350,7 @@ void setup() {
     clockSettingsBegin();
     gDisplay.SetClock24Hour(clockIs24Hour());
     geminiSettingsBegin();
+    podcastBegin();
     sleepManagerBegin();
 
     if (ESP.getFreePsram() == 0) {
@@ -609,10 +614,20 @@ void loop() {
     } else if (radioEvent == RadioEvent::FINISHED) {
         // Podcast reached EOF: stop cleanly, clear the podcast icon and return
         // to the clock instead of showing the generic playback error.
+        podcastMarkFinished();
         gDisplay.SetRadio(false);
         gDisplay.SetPodcast(false);
         gDisplay.ShowText("Đã hết podcast", 2000);
         gUiHoldUntil = millis() + 2000;
+    }
+
+    // Persist the podcast position periodically so a power loss or deep sleep
+    // still lets the user resume the episode later.
+    static uint32_t lastPodcastSaveMs = 0;
+    if (radioIsPodcast() &&
+        millis() - lastPodcastSaveMs >= PODCAST_SAVE_INTERVAL_MS) {
+        lastPodcastSaveMs = millis();
+        podcastSaveProgress(radioPodcastPositionSeconds());
     }
 
 

@@ -118,8 +118,12 @@
 // iTunes Search API is the primary source (no key); Podcast Index is an
 // optional fallback configured in include/secrets.h. Episodes longer than this
 // are ignored (audiobooks and multi-hour shows).
-#define PODCAST_MAX_DURATION_MS (90UL * 60UL * 1000UL)
-#define PODCAST_MAX_RESULTS     10
+// iTunes has no offset parameter, so one search fetches a large relevance
+// pool (up to 100), writes it to /podcast.cache, and pages through it five at
+// a time without further network requests.
+#define PODCAST_MAX_RESULTS     100
+#define PODCAST_PAGE_SIZE       5
+#define PODCAST_SAVE_INTERVAL_MS (30UL * 1000UL)
 
 // Search results are shown on a wrapped list screen while Gemini asks which
 // episode to play. Titles wrap instead of being clipped and the whole list

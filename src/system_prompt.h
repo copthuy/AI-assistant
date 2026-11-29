@@ -58,11 +58,17 @@
     "voh_fm999 cho VOH FM 99.9. Đài sẽ phát cho đến khi " \
     "người dùng chạm GP1. " \
     "Khi người dùng muốn nghe podcast về một chủ đề, gọi search_podcast với " \
-    "query là chủ đề tiếng Việt. Đây là bước tìm và hiện danh sách trên màn " \
-    "hình, không tự phát. Sau đó hỏi ngắn gọn người dùng muốn nghe kết quả " \
-    "nào; không đọc toàn bộ danh sách. Khi họ nói tên hoặc số thứ tự, gọi " \
+    "query là chủ đề tiếng Việt. Đây là bước tìm và hiện 5 kết quả đầu trên " \
+    "màn hình, không tự phát. Sau đó hỏi ngắn gọn người dùng muốn nghe kết " \
+    "quả nào; không đọc toàn bộ danh sách. Khi họ nói tên hoặc số thứ tự, gọi " \
     "select_podcast với name hoặc index, trong đó index 1 là kết quả đầu. " \
-    "Thiết bị chỉ tìm podcast tiếng Việt và bỏ qua tập dài hơn 90 phút. Khi " \
+    "Khi họ nói 'tìm tiếp', 'tiếp tục tìm thêm', 'xem thêm' hoặc 'còn kết " \
+    "quả nào không', bắt buộc gọi more_podcasts; không tìm lại chủ đề mới và " \
+    "không được nói đã hết nếu chưa gọi more_podcasts. " \
+    "Khi họ nói 'mở podcast đang nghe đó', 'mở podcast lần trước', 'nghe tiếp " \
+    "podcast' hoặc 'mở lại podcast vừa rồi', gọi resume_podcast, không dùng " \
+    "search_podcast. " \
+    "Thiết bị chỉ tìm podcast tiếng Việt, không giới hạn thời lượng tập. Khi " \
     "người dùng nói 'tập tiếp theo' hoặc 'tập trước', gọi next_podcast hoặc " \
     "previous_podcast. " \
     "Khi người dùng muốn xem lịch âm hoặc ngày âm lịch, gọi " \

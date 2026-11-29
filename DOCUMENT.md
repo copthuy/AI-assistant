@@ -31,8 +31,8 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.24 MB trên phân vùng app 3 MB (41.4 %) |
-| RAM nội bộ | ~79 KB trên 320 KB (24.8 %) |
+| Flash | ~1.25 MB trên phân vùng app 3 MB (41.6 %) |
+| RAM nội bộ | ~70 KB trên 320 KB (21.9 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
 
@@ -352,7 +352,9 @@ Tên không tồn tại trả về `"Unknown function."`.
 | `list_events` | `count_only` | Đếm hoặc đọc danh sách sự kiện, mở màn hình |
 | `cancel_event` | `title`, `all` | Hủy một/toàn bộ sự kiện theo tên (không dùng ID) |
 | `play_radio` | `channel` | Mở đài VOV/VOH |
-| `search_podcast` | `query` | Tìm và hiện danh sách podcast tiếng Việt (không tự phát) |
+| `search_podcast` | `query` | Tìm, lưu tối đa 100 kết quả và hiện 5 kết quả đầu (không tự phát) |
+| `more_podcasts` | - | Hiện 5 kết quả kế tiếp từ file cache |
+| `resume_podcast` | - | Mở lại podcast gần nhất, tiếp tục vị trí đã lưu nếu hỗ trợ |
 | `select_podcast` | `name` hoặc `index` | Phát một kết quả theo tên hoặc số thứ tự (1-based) |
 | `next_podcast` | - | Tập kế tiếp trong cache |
 | `previous_podcast` | - | Tập trước trong cache |
@@ -681,14 +683,23 @@ Quy tắc tìm và chọn:
 - tìm bằng đúng chủ đề người dùng nói, không thêm “tiếng Việt” vào truy vấn
   (country=VN đã giới hạn kho Việt Nam; thêm cụm này từng khớp nhầm tên
   chương trình)
-- loại tập dài hơn 90 phút
+- tìm một lần tối đa 100 kết quả (iTunes không hỗ trợ offset); nếu request lớn
+  lỗi thì tự lùi về 30 rồi 10 kết quả để tìm kiếm vẫn hoạt động
+- không giới hạn thời lượng tập
 - giữ nguyên thứ tự liên quan của iTunes; kết quả đầu tiên là kết quả liên
   quan nhất
-- hiện tối đa 10 kết quả trên màn hình `PodcastList`; tên tập xuống dòng đầy
-  đủ, không cắt, và cả danh sách tự cuộn lên mượt rồi lặp lại
+- ghi danh sách đã lọc vào `/podcast.cache`; file bị xóa khi bắt đầu tìm chủ
+  đề mới
+- hiện 5 kết quả mỗi trang trên `PodcastList`; tên tập xuống dòng đầy đủ,
+  không cắt, và cả trang tự cuộn lên mượt rồi lặp lại
+- người dùng nói “tìm tiếp”/“xem thêm” để gọi `more_podcasts`, đọc 5 kết quả
+  kế tiếp từ file cache, không tải mạng lại
 - người dùng nói tên hoặc số thứ tự; `select_podcast` so khớp tên không phân
   biệt hoa thường/dấu tiếng Việt với tên chương trình và tên tập
-- cache tối đa 10 kết quả cho `next_podcast`/`previous_podcast`
+- sau khi khởi động lại, `/podcast.cache` vẫn còn cho tới lần tìm chủ đề mới;
+  danh sách được nạp lại khi cần
+- vị trí tập đang nghe được lưu vào NVS namespace `podcast` mỗi 30 giây và khi
+  dừng; `resume_podcast` mở lại tập gần nhất, tua đến vị trí cũ với MP3/WAV
 
 Phát lại dùng đường radio. Khi file podcast kết thúc (EOF), task radio phát sự
 kiện `FINISHED` thay vì `FAILED`: thiết bị dừng sạch, xóa icon podcast, hiện
@@ -791,7 +802,7 @@ Sau mỗi lần liên kết firmware, post-build script
 | `0x10000`, 3 MB | Ứng dụng |
 | `0x310000`, 960 KB | SPIFFS: clip nhắc sự kiện `/evt<id>.pcm` |
 | NVS | Thông tin đăng nhập, báo thức, sự kiện, âm lượng |
-| PSRAM | Luồng PCM (768 KB, dự phòng 512 KB), WS RX (96 KB), TX slot, buffer radio (512 KB) |
+| PSRAM | Luồng PCM (768 KB, dự phòng 512 KB), WS RX (96 KB), TX slot, buffer radio (512 KB), buffer podcast và cache tối đa 100 kết quả |
 
 ### 12.4 Công cụ
 

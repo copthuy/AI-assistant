@@ -91,6 +91,7 @@ std::atomic<int> sPending(-1);
 std::atomic<int> sChannel(CH_NONE);
 std::atomic<bool> sCurrentPodcast(false);
 std::atomic<bool> sExternalPending(false);
+std::atomic<uint32_t> sPodcastPositionSec(0);
 
 // Single-writer command buffers: the podcast task writes these, then sets
 // sExternalPending; the radio task reads them only after exchanging the flag.
@@ -98,11 +99,15 @@ char sPendingUrl[512] = {};
 char sPendingLabel[64] = {};
 float sPendingPreamp = 1.0f;
 bool sPendingPodcast = false;
+uint32_t sPendingStartSec = 0;
 
 char sStartUrl[512] = {};
 char sStartLabel[64] = {};
 float sStartPreamp = 1.0f;
 bool sStartPodcast = false;
+uint32_t sStartSec = 0;
+bool sSeekPending = false;
+uint32_t sSeekStartMs = 0;
 
 // Owned exclusively by radioTask after radioBegin(). The main task only
 // observes the state/event atomics and never touches the Audio object or I2S1.
@@ -234,6 +239,8 @@ void radioTeardown(bool failed, bool finished = false) {
     sStopRequested.store(false);
     sStartRequested.store(false);
     sCurrentPodcast.store(false);
+    sPodcastPositionSec.store(0);
+    sSeekPending = false;
     if (finished) {
         sEvent.store((uint8_t)RadioEvent::FINISHED);
     } else {
@@ -307,6 +314,9 @@ bool radioStartInTask() {
     }
 
     sCurrentPodcast.store(sStartPodcast);
+    sPodcastPositionSec.store(0);
+    sSeekPending = sStartPodcast && sStartSec > 0;
+    sSeekStartMs = millis();
     sState.store(STATE_PLAYING);
     sEvent.store((uint8_t)RadioEvent::STARTED);
     return true;
@@ -353,6 +363,28 @@ void radioTask(void*) {
         }
 
         sAudio->loop();
+        if (sSeekPending && sCurrentPodcast.load()) {
+            // ESP32-audioI2S only supports seeking for MP3/WAV. Wait until the
+            // duration is known so the requested second is not clamped to 0,
+            // then give up after a few seconds if the format never reports it.
+            const bool timeout = millis() - sSeekStartMs > 5000;
+            if (sAudio->getAudioFileDuration() > 0 &&
+                sAudio->getAudioCurrentTime() > 0) {
+                if (sAudio->setAudioPlayPosition((uint16_t)sStartSec)) {
+                    sPodcastPositionSec.store(sStartSec);
+                }
+                sSeekPending = false;
+            } else if (timeout) {
+                sSeekPending = false;
+            }
+        }
+        static uint32_t lastPosMs = 0;
+        const uint32_t nowMs = millis();
+        if (sCurrentPodcast.load() && !sSeekPending &&
+            nowMs - lastPosMs >= 1000) {
+            lastPosMs = nowMs;
+            sPodcastPositionSec.store(sAudio->getAudioCurrentTime());
+        }
         if (!sStopRequested.load() && !sAudio->isRunning()) {
             // A podcast reaching EOF is a normal finish; a live stream that
             // stops is still reported as a failure.
@@ -404,7 +436,8 @@ bool radioSetFromTool(JsonVariantConst args, char* result, size_t resultLen) {
     return true;
 }
 
-bool radioPlayUrl(const char* url, const char* label, float preamp, bool podcast) {
+bool radioPlayUrl(const char* url, const char* label, float preamp, bool podcast,
+                  uint32_t startSec) {
     if (url == nullptr || url[0] == '\0' ||
         strlen(url) >= sizeof(sPendingUrl)) {
         return false;
@@ -424,6 +457,7 @@ bool radioPlayUrl(const char* url, const char* label, float preamp, bool podcast
     sPendingLabel[sizeof(sPendingLabel) - 1] = '\0';
     sPendingPreamp = preamp;
     sPendingPodcast = podcast;
+    sPendingStartSec = startSec;
     sExternalPending.store(true);
     return true;
 }
@@ -438,6 +472,7 @@ RadioEvent radioProcess() {
             sStartLabel[sizeof(sStartLabel) - 1] = '\0';
             sStartPreamp = sPendingPreamp;
             sStartPodcast = sPendingPodcast;
+            sStartSec = sPendingStartSec;
             sChannel.store(CH_NONE);
             sPending.store(-1);
             haveStart = true;
@@ -453,6 +488,7 @@ RadioEvent radioProcess() {
                 sStartLabel[sizeof(sStartLabel) - 1] = '\0';
                 sStartPreamp = stationPreamp(pending);
                 sStartPodcast = false;
+                sStartSec = 0;
                 haveStart = true;
             }
         }
@@ -502,6 +538,10 @@ const char* radioStationShortName() {
 
 bool radioIsPodcast() {
     return sCurrentPodcast.load();
+}
+
+uint32_t radioPodcastPositionSeconds() {
+    return sPodcastPositionSec.load();
 }
 
 void radioStop() {

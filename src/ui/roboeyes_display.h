@@ -109,7 +109,7 @@ private:
         uint16_t len;
         uint16_t y;
     };
-    char podcast_items_[PODCAST_MAX_RESULTS][PODCAST_LIST_ITEM_BYTES] = {};
+    char podcast_items_[PODCAST_PAGE_SIZE][PODCAST_LIST_ITEM_BYTES] = {};
     PodcastLine podcast_lines_[PODCAST_LIST_MAX_LINES] = {};
     uint8_t podcast_count_ = 0;
     uint16_t podcast_line_count_ = 0;

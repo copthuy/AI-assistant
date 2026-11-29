@@ -26,8 +26,8 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.24 MB trên phân vùng app 3 MB (41.4 %) |
-| RAM nội bộ | ~79 KB trên 320 KB (24.8 %) |
+| Flash | ~1.25 MB trên phân vùng app 3 MB (41.6 %) |
+| RAM nội bộ | ~70 KB trên 320 KB (21.9 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->
 
@@ -55,8 +55,8 @@ Bản build tham chiếu hiện tại:
 - Đổi màu đèn LED: **“mở đèn đỏ”**, **“bật đèn xanh dương”**, **“đổi màu đèn sang tím”**.
 - Đèn tự tắt khi thiết bị chuyển sang màn hình RoboEyes nghỉ.
 - Radio Internet: VOV Giao Thông TP.HCM/Hà Nội, VOV1, VOV2, VOV3, VOH FM 99.9.
-- Podcast tiếng Việt: tìm theo chủ đề, hiện danh sách tự cuộn, chọn bằng tên
-  hoặc số thứ tự; có tập tiếp/trước.
+- Podcast tiếng Việt: tìm theo chủ đề, lưu 100 kết quả, hiện danh sách tự
+  cuộn, chọn bằng tên hoặc số thứ tự; có tập tiếp/trước và mở lại tập gần nhất.
 - Lịch dương và lịch âm; xem lịch âm cho một ngày bất kỳ.
 - Portal cấu hình Wi-Fi ngay trên thiết bị: AP mở, mã QR trên màn hình và
   dropdown chọn mạng từ danh sách quét được.
@@ -345,16 +345,23 @@ người dùng ra lệnh “đi ngủ”/“tắt máy”.
 ### Podcast
 
 > “Mở podcast về công nghệ”, “mở podcast nói về tâm lý học”,
-> “Cà phê công nghệ”, “số 3”, “tập tiếp theo”, “tập trước”.
+> “Cà phê công nghệ”, “số 3”, “tìm tiếp”, “tập tiếp theo”, “tập trước”,
+> “mở podcast đang nghe đó”, “mở podcast lần trước”.
 
-Podcast chỉ tìm nội dung tiếng Việt và bỏ qua tập dài hơn 90 phút. Sau khi tìm,
-thiết bị hiện tối đa 10 kết quả trên màn hình. Tên tập được xuống dòng đầy đủ,
-không cắt bớt, và cả danh sách tự cuộn lên mượt rồi lặp lại để đọc. Nói tên tập
-hoặc số thứ tự (“số 3”) để phát; nhấn ngắn GP1 để đóng danh sách. Khi tập phát
-xong, thiết bị tự dừng và trở về màn hình đồng hồ. Kết quả được lưu tạm để dùng
-lệnh “tập tiếp theo”/“tập trước”. Vì Gemini bị ngắt khi phát
-podcast, hãy nhấn GP1 để dừng trước khi nói “tập tiếp theo”; danh sách kết quả
-vẫn được giữ.
+Podcast chỉ tìm nội dung tiếng Việt, không giới hạn thời lượng tập. Sau khi tìm,
+thiết bị tải tối đa 100 kết quả, lưu vào `/podcast.cache` và hiện 5 kết quả mỗi
+trang. Nói **“tìm tiếp”**, **“tiếp tục tìm thêm”** hoặc **“xem thêm”** để đọc
+trang kế tiếp từ file đã lưu, không tải lại. Tên tập được xuống dòng đầy đủ,
+không cắt bớt, và cả trang tự cuộn lên mượt rồi lặp lại để đọc. Nói tên tập hoặc
+số thứ tự (“số 3”) để phát; nhấn ngắn GP1 để đóng danh sách. Khi tập phát xong,
+thiết bị tự dừng và trở về màn hình đồng hồ.
+
+Vị trí đang nghe được lưu vào NVS. Nói **“mở podcast đang nghe đó”**,
+**“mở podcast lần trước”** hoặc **“nghe tiếp podcast”** để mở lại tập gần nhất;
+MP3/WAV tiếp tục từ vị trí đã lưu, M4A phát lại từ đầu. Kết quả tìm kiếm được
+giữ trong `/podcast.cache` và bị xóa khi tìm chủ đề mới. Vì Gemini bị ngắt khi
+phát podcast, hãy nhấn GP1 để dừng trước khi nói “tập tiếp theo”; danh sách kết
+quả vẫn được giữ.
 
 ### Lịch dương và lịch âm
 

@@ -14,8 +14,10 @@ enum class RadioEvent : uint8_t {
 // Gemini tool: queue a station. The main loop starts it via radioProcess().
 bool radioSetFromTool(JsonVariantConst args, char* result, size_t resultLen);
 
-// Queue an arbitrary direct audio URL (used by the podcast app).
-bool radioPlayUrl(const char* url, const char* label, float preamp, bool podcast);
+// Queue an arbitrary direct audio URL (used by the podcast app). startSec
+// resumes an MP3/WAV episode where supported; M4A restarts from the beginning.
+bool radioPlayUrl(const char* url, const char* label, float preamp, bool podcast,
+                  uint32_t startSec = 0);
 
 // Starts the persistent radio task. It owns the Audio object and I2S1 for the
 // entire radio lifetime; the main task only observes state/events.
@@ -34,6 +36,8 @@ const char* radioStationName();
 // Short display name for the radio screen ("VOV GT", "VOV1", ...).
 const char* radioStationShortName();
 bool radioIsPodcast();
+// Current podcast playback position in seconds (0 for live radio).
+uint32_t radioPodcastPositionSeconds();
 
 // Stop playback, restore the Gemini I2S output, and reconnect Gemini.
 void radioStop();
