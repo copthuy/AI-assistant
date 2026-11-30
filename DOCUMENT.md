@@ -31,7 +31,7 @@ Bản build tham chiếu hiện tại:
 <!-- FIRMWARE_INFO:START -->
 | Tài nguyên | Sử dụng |
 |---|---:|
-| Flash | ~1.25 MB trên phân vùng app 3 MB (41.6 %) |
+| Flash | ~1.25 MB trên phân vùng app 3 MB (41.7 %) |
 | RAM nội bộ | ~70 KB trên 320 KB (21.9 %) |
 | PSRAM | Board 2 MB; luồng PCM, WebSocket RX, TX slot, buffer radio |
 <!-- FIRMWARE_INFO:END -->

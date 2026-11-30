@@ -44,6 +44,8 @@ uint32_t gPausedAtMs = 0;
 uint32_t gUiHoldUntil = 0;
 bool gIdleEyes = false;
 
+bool enterDeepSleep(const char* message);
+
 void pauseAssistant() {
     gPausedAtMs = millis();
     gPaused.store(true);
@@ -170,6 +172,17 @@ void updateClockUi(uint8_t state) {
 }
 
 void triggerEventReminderIfDue() {
+    // Remember whether this boot was a timer wake for a reminder. If the timer
+    // was for something else (or no reminder is due right now), later
+    // reminders in this same awake session must not send the device to sleep.
+    static bool bootWakeChecked = false;
+    static bool wakeForEvent = false;
+    if (!bootWakeChecked) {
+        bootWakeChecked = true;
+        wakeForEvent =
+            esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+    }
+
     // Let the assistant finish speaking and let the confirmation clip finish
     // saving before interrupting for a reminder.
     if (eventAudioIsBusy() || gConv.load() == CONV_SPEAKING) {
@@ -180,6 +193,7 @@ void triggerEventReminderIfDue() {
     bool atEvent = false;
     if (!eventReminderTakeDue((int64_t)time(nullptr), title, sizeof(title), &id,
                               &atEvent)) {
+        wakeForEvent = false;
         return;
     }
 
@@ -188,6 +202,7 @@ void triggerEventReminderIfDue() {
     // Keep the Gemini session and gConv intact. Only mute the mic and lend
     // I2S1 to the reminder for a few seconds; gConv must not be changed here or
     // the mic can stay off after the reminder.
+    const bool micWasMuted = gMicMuted.load();
     gMicMuted.store(true);
 
     char text[96];
@@ -207,7 +222,7 @@ void triggerEventReminderIfDue() {
     if (suspended) {
         speakerPathResume();
     }
-    gMicMuted.store(false);
+    gMicMuted.store(micWasMuted);
 
     gLastVoiceMs.store(millis());
     gLastConversationMs.store(millis());
@@ -215,12 +230,34 @@ void triggerEventReminderIfDue() {
     if (atEvent) {
         eventReminderComplete(id);
     }
+
+    // A timer wake that rang a reminder returns to deep sleep once it has
+    // finished, just like a wake-up alarm. The next event/reminder is
+    // scheduled as the next timer wake.
+    if (wakeForEvent) {
+        wakeForEvent = false;
+        delay(1000);
+        enterDeepSleep("Đang ngủ...");
+        return;
+    }
 }
 
 void triggerAlarmIfDue() {
+    // Remember whether this boot was a timer wake for an alarm. If the timer
+    // was for something else (or no alarm is due right now), later alarms in
+    // this same awake session must not send the device back to sleep.
+    static bool bootWakeChecked = false;
+    static bool wakeForAlarm = false;
+    if (!bootWakeChecked) {
+        bootWakeChecked = true;
+        wakeForAlarm =
+            esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+    }
+
     char label[64];
     const int64_t now = (int64_t)time(nullptr);
     if (!alarmTakeDue(now, label, sizeof(label))) {
+        wakeForAlarm = false;
         return;
     }
     // No idOut needed: repeating alarms are rescheduled inside alarmTakeDue(),
@@ -231,6 +268,7 @@ void triggerAlarmIfDue() {
 
     // Keep an active Gemini session alive after the alarm, just like an event
     // reminder. A paused device stays paused.
+    const bool micWasMuted = gMicMuted.load();
     gMicMuted.store(true);
     gFlushPlayback.store(true);
     if (!gPaused.load()) {
@@ -249,10 +287,21 @@ void triggerAlarmIfDue() {
     if (suspended) {
         speakerPathResume();
     }
-    gMicMuted.store(false);
+    gMicMuted.store(micWasMuted);
 
     gLastVoiceMs.store(millis());
     gLastConversationMs.store(millis());
+
+    // A timer wake that rang an alarm is a wake-up alarm, so return to deep
+    // sleep once it has finished. The display stays on the alarm text for a
+    // moment before the board powers down.
+    if (wakeForAlarm) {
+        wakeForAlarm = false;
+        delay(1000);
+        enterDeepSleep("Đang ngủ...");
+        return;
+    }
+
     if (gPaused.load()) {
         gPausedAtMs = millis();
     }
