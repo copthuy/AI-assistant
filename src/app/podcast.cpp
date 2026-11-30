@@ -405,6 +405,12 @@ bool searchItunes(const String& query, size_t limit) {
     if (!http.begin(client, "itunes.apple.com", 443, path, true)) {
         return false;
     }
+    // iTunes switches to "Transfer-Encoding: chunked" for large result sets
+    // (limit >= 20). getStream() returns the raw socket without removing the
+    // chunk framing, which breaks the JSON parse. HTTP/1.0 makes the server
+    // delimit the body by connection close instead, so the stream stays plain
+    // JSON and the full 100-result response can be parsed.
+    http.useHTTP10(true);
     http.setUserAgent("ESP32-Gemini-Assistant/1.0");
 
     const int code = http.GET();
@@ -482,6 +488,9 @@ bool podcastIndexGet(const String& path, const char* key, const char* secret,
     if (!http.begin(client, "api.podcastindex.org", 443, path, true)) {
         return false;
     }
+    // Same chunked-transfer issue as iTunes: parse the raw stream only when
+    // the body is delimited by connection close rather than chunk framing.
+    http.useHTTP10(true);
     http.setUserAgent("ESP32-Gemini-Assistant/1.0");
     http.addHeader("X-Auth-Key", key);
     http.addHeader("X-Auth-Date", date);
